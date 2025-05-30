@@ -5,19 +5,21 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
-  "section_break_10cj"
+  "hide_document_viewers_globally"
  ],
  "fields": [
   {
-   "fieldname": "section_break_10cj",
-   "fieldtype": "Section Break"
+   "default": "0",
+   "fieldname": "hide_document_viewers_globally",
+   "fieldtype": "Check",
+   "label": "Hide Document Viewers Globally"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2025-05-30 10:35:52.664477",
+ "modified": "2025-05-30 14:39:19.491617",
  "modified_by": "Administrator",
  "module": "Ghost",
  "name": "Ghost Settings",
