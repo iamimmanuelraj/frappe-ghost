@@ -35,6 +35,10 @@ ghost.setup_privacy_features = function() {
             if (should_hide) {
                 // If hiding is enabled, empty the users list
                 data.users = [];
+            } else if (settings && settings.users_list && settings.users_list.length > 0 && data.users && data.users.length > 0) {
+                // Filter out specific users if they're in the hidden list
+                const hidden_users = settings.users_list.map(u => u.users_list);
+                data.users = data.users.filter(user => !hidden_users.includes(user));
             }
             
             // Call the original method with potentially modified data

@@ -6,7 +6,8 @@
  "engine": "InnoDB",
  "field_order": [
   "hide_document_viewers_globally",
-  "doctype_list"
+  "doctype_list",
+  "users_list"
  ],
  "fields": [
   {
@@ -22,13 +23,20 @@
    "fieldtype": "Table MultiSelect",
    "label": "DocType List",
    "options": "DocType List"
+  },
+  {
+   "description": "Hide Document views user wise",
+   "fieldname": "users_list",
+   "fieldtype": "Table MultiSelect",
+   "label": "Users List",
+   "options": "User List"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2025-06-01 02:27:11.909792",
+ "modified": "2025-06-01 18:48:03.831490",
  "modified_by": "Administrator",
  "module": "Ghost",
  "name": "Ghost Settings",

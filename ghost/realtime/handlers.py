@@ -18,23 +18,41 @@ def notify_doc_viewers(args):
 	try:
 		hide_global = frappe.db.get_single_value("Ghost Settings", "hide_document_viewers_globally")
 
-		# If global hiding is disabled, check if this specific doctype should be hidden
-		hide_for_doctype = False
-		if not hide_global and args.doctype:
-			# Get the list of doctypes directly from the Ghost Settings
+		# If global hiding is enabled, hide all users
+		if hide_global:
+			should_hide = True
+			hide_all_users = True
+		else:
+			# Get the settings doc to check doctype-specific and user-specific settings
 			settings = frappe.get_cached_doc("Ghost Settings")
-			doctype_list = []
-			if settings.get("doctype_list"):
-				doctype_list = [d.doctype_list for d in settings.doctype_list]
-			hide_for_doctype = args.doctype in doctype_list
 
-		# Hide users if either global setting is on or this doctype is in the list
-		should_hide = hide_global or hide_for_doctype
+			# Check if this specific doctype should be hidden
+			hide_for_doctype = False
+			if args.doctype and settings.get("doctype_list"):
+				doctype_list = [d.doctype_list for d in settings.doctype_list]
+				hide_for_doctype = args.doctype in doctype_list
+
+			# When doctype is in the list, we hide all users for that doctype
+			if hide_for_doctype:
+				should_hide = True
+				hide_all_users = True
+			else:
+				# Check for specific users to hide
+				should_hide = False
+				hide_all_users = False
+
+				# Get list of users that should be hidden
+				hidden_users = []
+				if settings.get("users_list"):
+					hidden_users = [u.users_list for u in settings.users_list]
+
+				# Store hidden_users for later use when filtering user lists
+				args.hidden_users = hidden_users
 	except Exception:
 		should_hide = False
 
-	if should_hide:
-		# If hiding is enabled, emit empty user list
+	if should_hide and hide_all_users:
+		# If hiding is enabled for all users, emit empty user list
 		socket.nsp.to(room).emit(
 			"doc_viewers",
 			{
@@ -44,7 +62,8 @@ def notify_doc_viewers(args):
 			},
 		)
 	else:
-		# If hiding is disabled, use original notification behavior
+		# If hiding is disabled or we're only hiding specific users,
+		# use original notification behavior but filter out hidden users if needed
 		original_notify = getattr(args, "original_notify", None)
 		if original_notify:
 			original_notify(args)
@@ -58,6 +77,48 @@ def handlers(socket):
 	# Create a custom handler with access to the original
 	def custom_notify_handler(args):
 		args.original_notify = original_notify
+
+		# Store the original function to call later
+		original_function = original_notify
+
+		# Create a wrapper function that can filter users if needed
+		def filtered_notify(args):
+			# If we have hidden_users, we need to intercept and filter the notification
+			if hasattr(args, "hidden_users") and args.hidden_users:
+				# This is a socket.io handler, so we need to extract users from the socket message
+				socket = args.socket
+				room = f"open_doc:{args.doctype}/{args.docname}"
+
+				# Get all users in this room
+				try:
+					users = (
+						list(socket.socketio.server.rooms[socket.sid][room])
+						if room in socket.socketio.server.rooms.get(socket.sid, {})
+						else []
+					)
+					# Filter out hidden users
+					users = [user for user in users if user not in args.hidden_users]
+
+					# Send filtered user list
+					socket.nsp.to(room).emit(
+						"doc_viewers",
+						{
+							"doctype": args.doctype,
+							"docname": args.docname,
+							"users": users,
+						},
+					)
+				except:
+					# If any error, fall back to original function
+					original_function(args)
+			else:
+				# If no hidden users, just call the original function
+				original_function(args)
+
+		# Set the notify function to our filtered version
+		args.original_notify = filtered_notify
+
+		# Call the main function
 		notify_doc_viewers(args)
 
 	# Override with our custom version that checks settings
