@@ -11,20 +11,38 @@ ghost.setup_privacy_features = function() {
     
     // Replace with our custom version that checks settings
     frappe.ui.form.FormViewers.prototype.update_users = function(data) {
-        // Check the Ghost Settings
-        frappe.db.get_single_value('Ghost Settings', 'hide_document_viewers_globally')
-            .then(hide_users => {
-                if (hide_users) {
-                    // If hiding is enabled, empty the users list
-                    data.users = [];
-                }
-                // Call the original method with potentially modified data
-                original_form_viewers_update.call(this, data);
-            })
-            .catch(() => {
-                // If error fetching settings, just use original behavior
-                original_form_viewers_update.call(this, data);
-            });
+        if (!data || !data.doctype) {
+            // If no valid data, just use original behavior
+            return original_form_viewers_update.call(this, data);
+        }
+
+        // Check both global and doctype-specific settings
+        Promise.all([
+            frappe.db.get_single_value('Ghost Settings', 'hide_document_viewers_globally'),
+            frappe.db.get_doc('Ghost Settings')
+        ]).then(([hide_global, settings]) => {
+            // Check if global hiding is enabled
+            let should_hide = hide_global;
+            
+            // If global hiding is disabled, check doctype-specific settings
+            if (!should_hide && settings && settings.doctype_list && settings.doctype_list.length > 0) {
+                // Convert to simple array of doctype names
+                const doctype_list = settings.doctype_list.map(d => d.doctype_list);
+                // Check if current doctype is in the list
+                should_hide = doctype_list.includes(data.doctype);
+            }
+            
+            if (should_hide) {
+                // If hiding is enabled, empty the users list
+                data.users = [];
+            }
+            
+            // Call the original method with potentially modified data
+            original_form_viewers_update.call(this, data);
+        }).catch(() => {
+            // If error fetching settings, just use original behavior
+            original_form_viewers_update.call(this, data);
+        });
             
         // Return a promise to maintain API compatibility
         return Promise.resolve();

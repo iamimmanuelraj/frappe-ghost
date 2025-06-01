@@ -28,11 +28,26 @@ def get_user_info():
 
 def hide_doc_viewers(doctype, docname, original_users=None):
 	"""
-	Send an empty list of users viewing a document if the global setting is enabled
+	Send an empty list of users viewing a document if:
+	1. The global setting is enabled, OR
+	2. The specific doctype is selected in settings
 	Otherwise, pass through the original users
 	"""
-	# Check if hiding users is enabled in Ghost Settings
-	hide_users = frappe.db.get_single_value("Ghost Settings", "hide_document_viewers_globally")
+	# Check if hiding users is enabled globally in Ghost Settings
+	hide_global = frappe.db.get_single_value("Ghost Settings", "hide_document_viewers_globally")
+
+	# If global hiding is disabled, check if this specific doctype should be hidden
+	hide_for_doctype = False
+	if not hide_global and doctype:
+		# Get the list of doctypes directly from the Ghost Settings
+		settings = frappe.get_cached_doc("Ghost Settings")
+		doctype_list = []
+		if settings.get("doctype_list"):
+			doctype_list = [d.doctype_list for d in settings.doctype_list]
+		hide_for_doctype = doctype in doctype_list
+
+	# Hide users if either global setting is on or this doctype is in the list
+	hide_users = hide_global or hide_for_doctype
 
 	publish_realtime(
 		"doc_viewers",

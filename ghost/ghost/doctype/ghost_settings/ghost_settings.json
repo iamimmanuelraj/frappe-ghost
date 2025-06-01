@@ -5,21 +5,30 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
-  "hide_document_viewers_globally"
+  "hide_document_viewers_globally",
+  "doctype_list"
  ],
  "fields": [
   {
    "default": "0",
+   "description": "Hide Document views across the application globally",
    "fieldname": "hide_document_viewers_globally",
    "fieldtype": "Check",
    "label": "Hide Document Viewers Globally"
+  },
+  {
+   "description": "Hide Document views doctype wise",
+   "fieldname": "doctype_list",
+   "fieldtype": "Table MultiSelect",
+   "label": "DocType List",
+   "options": "DocType List"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2025-05-30 14:39:19.491617",
+ "modified": "2025-06-01 02:27:11.909792",
  "modified_by": "Administrator",
  "module": "Ghost",
  "name": "Ghost Settings",

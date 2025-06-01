@@ -16,11 +16,24 @@ def notify_doc_viewers(args):
 
 	# Check if hiding users is enabled in Ghost Settings
 	try:
-		hide_users = frappe.db.get_single_value("Ghost Settings", "hide_document_viewers_globally")
-	except Exception:
-		hide_users = False
+		hide_global = frappe.db.get_single_value("Ghost Settings", "hide_document_viewers_globally")
 
-	if hide_users:
+		# If global hiding is disabled, check if this specific doctype should be hidden
+		hide_for_doctype = False
+		if not hide_global and args.doctype:
+			# Get the list of doctypes directly from the Ghost Settings
+			settings = frappe.get_cached_doc("Ghost Settings")
+			doctype_list = []
+			if settings.get("doctype_list"):
+				doctype_list = [d.doctype_list for d in settings.doctype_list]
+			hide_for_doctype = args.doctype in doctype_list
+
+		# Hide users if either global setting is on or this doctype is in the list
+		should_hide = hide_global or hide_for_doctype
+	except Exception:
+		should_hide = False
+
+	if should_hide:
 		# If hiding is enabled, emit empty user list
 		socket.nsp.to(room).emit(
 			"doc_viewers",
