@@ -30,7 +30,14 @@ def notify_doc_viewers(args):
 			hide_for_doctype = False
 			if args.doctype and settings.get("doctype_list"):
 				doctype_list = [d.doctype_list for d in settings.doctype_list]
-				hide_for_doctype = args.doctype in doctype_list
+				invert_doctype_selection = settings.get("invert_doctype_list_selection")
+
+				# If invert is enabled, hide all doctypes EXCEPT those in the list
+				# If invert is disabled, hide ONLY the doctypes in the list
+				if invert_doctype_selection:
+					hide_for_doctype = args.doctype not in doctype_list
+				else:
+					hide_for_doctype = args.doctype in doctype_list
 
 			# When doctype is in the list, we hide all users for that doctype
 			if hide_for_doctype:
@@ -45,9 +52,12 @@ def notify_doc_viewers(args):
 				hidden_users = []
 				if settings.get("users_list"):
 					hidden_users = [u.users_list for u in settings.users_list]
+					invert_users_selection = settings.get("invert_users_list_selection")
 
-				# Store hidden_users for later use when filtering user lists
-				args.hidden_users = hidden_users
+					# If we have hidden_users and the socket contains user information
+					# Store hidden_users and invert_users_selection for later use when filtering user lists
+					args.hidden_users = hidden_users
+					args.invert_users_selection = invert_users_selection
 	except Exception:
 		should_hide = False
 
@@ -96,8 +106,16 @@ def handlers(socket):
 						if room in socket.socketio.server.rooms.get(socket.sid, {})
 						else []
 					)
-					# Filter out hidden users
-					users = [user for user in users if user not in args.hidden_users]
+
+					# Check if we should invert the users list
+					invert_users_selection = getattr(args, "invert_users_selection", False)
+
+					if invert_users_selection:
+						# If invert is enabled, show only users in the hidden_users list
+						users = [user for user in users if user in args.hidden_users]
+					else:
+						# If invert is disabled, hide users in the hidden_users list
+						users = [user for user in users if user not in args.hidden_users]
 
 					# Send filtered user list
 					socket.nsp.to(room).emit(
@@ -108,7 +126,7 @@ def handlers(socket):
 							"users": users,
 						},
 					)
-				except:
+				except Exception:
 					# If any error, fall back to original function
 					original_function(args)
 			else:

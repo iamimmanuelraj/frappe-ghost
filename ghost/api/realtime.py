@@ -47,7 +47,14 @@ def hide_doc_viewers(doctype, docname, original_users=None):
 		hide_for_doctype = False
 		if doctype and settings.get("doctype_list"):
 			doctype_list = [d.doctype_list for d in settings.doctype_list]
-			hide_for_doctype = doctype in doctype_list
+			invert_doctype_selection = settings.get("invert_doctype_list_selection")
+
+			# If invert is enabled, hide all doctypes EXCEPT those in the list
+			# If invert is disabled, hide ONLY the doctypes in the list
+			if invert_doctype_selection:
+				hide_for_doctype = doctype not in doctype_list
+			else:
+				hide_for_doctype = doctype in doctype_list
 
 		# When doctype is in the list, we hide all users for that doctype
 		hide_all_users = hide_for_doctype
@@ -58,10 +65,16 @@ def hide_doc_viewers(doctype, docname, original_users=None):
 			hidden_users = []
 			if settings.get("users_list"):
 				hidden_users = [u.users_list for u in settings.users_list]
+				invert_users_selection = settings.get("invert_users_list_selection")
 
-			# Filter out hidden users from the original user list
-			if hidden_users:
-				original_users = [user for user in original_users if user not in hidden_users]
+				# Filter the user list based on the invert flag
+				if original_users:
+					if invert_users_selection:
+						# If invert is enabled, show only users in the hidden_users list
+						original_users = [user for user in original_users if user in hidden_users]
+					else:
+						# If invert is disabled, hide users in the hidden_users list
+						original_users = [user for user in original_users if user not in hidden_users]
 
 	# Create the users list based on settings
 	users_to_show = [] if hide_all_users else (original_users or [])

@@ -7,7 +7,9 @@
  "field_order": [
   "hide_document_viewers_globally",
   "doctype_list",
-  "users_list"
+  "invert_doctype_list_selection",
+  "users_list",
+  "invert_users_list_selection"
  ],
  "fields": [
   {
@@ -30,13 +32,25 @@
    "fieldtype": "Table MultiSelect",
    "label": "Users List",
    "options": "User List"
+  },
+  {
+   "default": "0",
+   "fieldname": "invert_doctype_list_selection",
+   "fieldtype": "Check",
+   "label": "Invert Doctype List Selection"
+  },
+  {
+   "default": "0",
+   "fieldname": "invert_users_list_selection",
+   "fieldtype": "Check",
+   "label": "Invert Users List Selection"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2025-06-01 18:48:03.831490",
+ "modified": "2025-06-01 19:04:11.264744",
  "modified_by": "Administrator",
  "module": "Ghost",
  "name": "Ghost Settings",

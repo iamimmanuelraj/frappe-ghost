@@ -28,8 +28,16 @@ ghost.setup_privacy_features = function() {
             if (!should_hide && settings && settings.doctype_list && settings.doctype_list.length > 0) {
                 // Convert to simple array of doctype names
                 const doctype_list = settings.doctype_list.map(d => d.doctype_list);
-                // Check if current doctype is in the list
-                should_hide = doctype_list.includes(data.doctype);
+                const invert_doctype_selection = settings.invert_doctype_list_selection;
+                
+                // Check if current doctype should be hidden based on invert setting
+                if (invert_doctype_selection) {
+                    // If invert is enabled, hide all doctypes EXCEPT those in the list
+                    should_hide = !doctype_list.includes(data.doctype);
+                } else {
+                    // If invert is disabled, hide ONLY the doctypes in the list
+                    should_hide = doctype_list.includes(data.doctype);
+                }
             }
             
             if (should_hide) {
@@ -38,7 +46,15 @@ ghost.setup_privacy_features = function() {
             } else if (settings && settings.users_list && settings.users_list.length > 0 && data.users && data.users.length > 0) {
                 // Filter out specific users if they're in the hidden list
                 const hidden_users = settings.users_list.map(u => u.users_list);
-                data.users = data.users.filter(user => !hidden_users.includes(user));
+                const invert_users_selection = settings.invert_users_list_selection;
+                
+                if (invert_users_selection) {
+                    // If invert is enabled, show only users in the hidden_users list
+                    data.users = data.users.filter(user => hidden_users.includes(user));
+                } else {
+                    // If invert is disabled, hide users in the hidden_users list
+                    data.users = data.users.filter(user => !hidden_users.includes(user));
+                }
             }
             
             // Call the original method with potentially modified data
