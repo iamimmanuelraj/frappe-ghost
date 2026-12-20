@@ -1,38 +1,43 @@
 // Copyright (c) 2026, Immanuel Raj and contributors
 // For license information, please see license.txt
+//
+// Ghost's live-viewer handlers for Frappe v15, attached by realtime/server.js to each
+// socket on a site where Ghost is installed, after Frappe's own handlers.
+//
+// Frappe's doc_open and doc_close listeners send every viewer's name to everyone in the
+// room. Ghost replaces those two listeners on the socket and sends each viewer their own
+// list, worked out on the web server by ghost.api.realtime.viewer_lists. If those rules
+// can't be fetched, each viewer is sent only themselves: Ghost fails closed.
 
-// Ghost's handlers for Frappe's Node realtime server (socketio_backend "node", the default).
-//
-// Frappe loads apps/<app>/realtime/handlers.js for every socket on a site where the
-// app is installed, after its own handlers. The Python server loads the twin of this
-// file, ghost/realtime/handlers.py.
-//
-// Frappe's own doc_open and doc_close listeners send every viewer's name to everyone
-// in the room. To keep hidden users off the wire, ghost takes those two events over
-// on each socket: Frappe's listeners are removed and replaced with the ones below.
-// Each viewer is then sent their own list, worked out on the web server by
-// ghost.api.realtime.viewer_lists, the same rules the Python server and the REST API
-// use. If those rules can't be fetched, each viewer is sent only themselves: Ghost
-// fails closed.
+const path = require("node:path");
+
+const FRAPPE = path.resolve(__dirname, "../../frappe");
+const { frappe_request } = require(path.join(FRAPPE, "realtime/utils"));
 
 const VIEWER_LISTS = "/api/method/ghost.api.realtime.viewer_lists";
+const CAN_SUBSCRIBE = "/api/method/frappe.realtime.can_subscribe_doc";
 const TAKEN_OVER = ["doc_open", "doc_close"];
 
 const open_doc_room = (doctype, docname) => "open_doc:" + doctype + "/" + docname;
 
-function ghost_handlers(socket) {
+function ghost_handlers(socket, get_secret) {
 	for (const event of TAKEN_OVER) socket.removeAllListeners(event);
 
 	// Kept apart from Frappe's socket.subscribed_documents, so Frappe's own
 	// disconnect listener has nothing to announce.
 	socket.ghost_open_documents = [];
+	socket.ghost_secret = get_secret;
 
 	socket.on("doc_open", (doctype, docname) => {
+		if (!(doctype && docname)) return;
 		const room = open_doc_room(doctype, docname);
 		const join = socket.rooms.has(room)
-			? Promise.resolve()
-			: socket.has_permission(doctype, docname).then(() => socket.join(room));
-		join.then(() => {
+			? Promise.resolve(true)
+			: can_subscribe(socket, doctype, docname).then(
+					(ok) => ok && socket.join(room) !== false
+			  );
+		join.then((ok) => {
+			if (!ok) return;
 			const known = socket.ghost_open_documents.some(
 				([dt, dn]) => dt === doctype && dn === docname
 			);
@@ -56,6 +61,16 @@ function ghost_handlers(socket) {
 	});
 }
 
+function can_subscribe(socket, doctype, docname) {
+	const req = frappe_request(CAN_SUBSCRIBE, socket);
+	if (!req) return Promise.resolve(false);
+	return req
+		.type("form")
+		.query({ doctype, docname })
+		.then((res) => res.status === 200)
+		.catch(() => false);
+}
+
 async function notify_doc_viewers(socket, doctype, docname) {
 	if (!(doctype && docname)) return;
 
@@ -72,14 +87,15 @@ async function notify_doc_viewers(socket, doctype, docname) {
 
 	let lists = {};
 	try {
-		const res = await socket.frappe_request(VIEWER_LISTS, {
-			doctype,
-			users: JSON.stringify(users),
-		});
-		if (!res.ok) throw new Error(`HTTP ${res.status}`);
-		lists = (await res.json()).message || {};
+		const req = frappe_request(VIEWER_LISTS, socket);
+		if (!req) throw new Error("no credentials on this socket");
+		const res = await req
+			.set("X-Ghost-Realtime-Secret", socket.ghost_secret() || "")
+			.type("form")
+			.query({ doctype, users: JSON.stringify(users) });
+		lists = (res.body && res.body.message) || {};
 	} catch (err) {
-		console.warn(`ghost: could not work out viewers for ${doctype} ${docname}`, err);
+		console.warn(`ghost: could not work out viewers for ${doctype} ${docname}`, err.message);
 	}
 
 	for (const [sid, user] of user_by_sid) {

@@ -1,32 +1,41 @@
 # Copyright (c) 2026, Immanuel Raj and contributors
 # For license information, please see license.txt
 
-"""Called by Frappe's Node realtime server, through ghost's realtime/handlers.js.
+"""Called by Ghost's realtime server for Frappe v15 (realtime/server.js).
 
-The Python realtime server works out the same lists in-process (see
-ghost/realtime/handlers.py), so both servers share one set of rules."""
+The realtime server proves itself with a secret it shares with the web server
+through Redis, and calls on behalf of a signed-in viewer."""
 
 import hmac
 
 import frappe
 from frappe import _
-from frappe.realtime import get_socketio_secret
+from frappe.utils.background_jobs import get_redis_connection_without_auth
 
 from ghost import visibility
+
+SECRET_KEY = "ghost_realtime_secret"
+
+
+def check_realtime_secret() -> None:
+	provided = frappe.get_request_header("X-Ghost-Realtime-Secret") or ""
+	trusted = get_redis_connection_without_auth().get(SECRET_KEY)
+	trusted = trusted.decode() if isinstance(trusted, bytes) else (trusted or "")
+	if not provided or not trusted or not hmac.compare_digest(trusted.encode(), provided.encode()):
+		raise frappe.PermissionError
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+def session() -> dict:
+	"""Lets the realtime server know whether Ghost is installed on this site."""
+	check_realtime_secret()
+	return {"installed": "ghost" in frappe.get_installed_apps()}
 
 
 @frappe.whitelist(methods=["GET", "POST"])
 def viewer_lists(doctype: str, users: str | list) -> dict:
-	"""The viewers of a ``doctype`` document that each viewer may see.
-
-	Only the realtime server may call this, on behalf of a signed-in viewer: it
-	proves itself with the shared socket secret, as it does for
-	frappe.realtime.get_user_info. Without both, the realtime server sends each
-	viewer only themselves."""
-	provided = frappe.get_request_header("X-Frappe-Socket-Secret") or ""
-	trusted = get_socketio_secret()
-	if not provided or not hmac.compare_digest(trusted.encode(), provided.encode()):
-		raise frappe.PermissionError
+	"""The viewers of a ``doctype`` document that each viewer may see."""
+	check_realtime_secret()
 
 	users = frappe.parse_json(users) if isinstance(users, str) else users
 	if not isinstance(users, list) or not all(isinstance(u, str) for u in users):

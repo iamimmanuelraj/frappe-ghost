@@ -11,7 +11,7 @@ from datetime import datetime
 from itertools import product
 
 import frappe
-from frappe.tests import IntegrationTestCase
+from frappe.tests.utils import FrappeTestCase as IntegrationTestCase
 
 from ghost import visibility as v
 

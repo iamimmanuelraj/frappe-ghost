@@ -6,9 +6,9 @@
 - View history: the form load that Desk and the SDKs call (getdoc), Frappe's
   deferred insert, the REST resource API, the RPC list method and get_count.
 - Live viewers: the endpoint the Node realtime server asks, per recipient,
-  with exempt roles, and its socket-secret guard.
+  with exempt roles, and its shared-secret guard.
 
-The realtime servers themselves are exercised end to end by
+Ghost's v15 realtime server is exercised end to end by
 ghost/tests/realtime_e2e.py against a running bench (see the README)."""
 
 from datetime import timedelta
@@ -16,9 +16,8 @@ from unittest.mock import patch
 
 import frappe
 from frappe.desk.form.load import getdoc
-from frappe.realtime import get_socketio_secret
-from frappe.tests import IntegrationTestCase
 from frappe.tests.test_api import FrappeAPITestCase
+from frappe.tests.utils import FrappeTestCase as IntegrationTestCase
 from frappe.utils import add_to_date, now_datetime
 
 from ghost import visibility as v
@@ -282,32 +281,50 @@ class TestLiveViewerLists(IntegrationTestCase):
 			self.assertEqual(self.lists()[VISIBLE], [HIDDEN, VISIBLE, AUDITOR])
 
 
+def get_realtime_secret() -> str:
+	"""The secret Ghost's realtime server shares with the web server, made here if needed."""
+	from frappe.utils.background_jobs import get_redis_connection_without_auth
+
+	from ghost.api.realtime import SECRET_KEY
+
+	redis = get_redis_connection_without_auth()
+	redis.set(SECRET_KEY, frappe.generate_hash(length=32), nx=True)
+	return redis.get(SECRET_KEY).decode()
+
+
 class TestRealtimeEndpoint(FrappeAPITestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
 		setup_fixtures()
 
-	def call(self, secret, signed_in=True):
-		headers = {"X-Frappe-Socket-Secret": secret} if secret else {}
+	def call(self, method, secret, signed_in=True):
+		headers = {"X-Ghost-Realtime-Secret": secret} if secret else {}
 		params = {"doctype": TRACKED_DOCTYPE, "users": frappe.as_json([HIDDEN, VISIBLE])}
 		if signed_in:
 			params["sid"] = self.sid
 			frappe.db.commit()  # nosemgrep: signing in writes on this connection
-		return self.get(self.method("ghost.api.realtime.viewer_lists"), params, headers=headers)
+		return self.get(self.method(f"ghost.api.realtime.{method}"), params, headers=headers)
 
-	def test_needs_the_socket_secret(self):
-		self.assertEqual(self.call(None).status_code, 403)
-		self.assertEqual(self.call("wrong-secret").status_code, 403)
+	def test_needs_the_shared_secret(self):
+		for method in ("viewer_lists", "session"):
+			self.assertEqual(self.call(method, None).status_code, 403)
+			self.assertEqual(self.call(method, "wrong-secret").status_code, 403)
 
 	def test_needs_a_signed_in_viewer(self):
-		self.assertEqual(self.call(get_socketio_secret(), signed_in=False).status_code, 403)
+		for method in ("viewer_lists", "session"):
+			self.assertEqual(self.call(method, get_realtime_secret(), signed_in=False).status_code, 403)
+
+	def test_session_says_ghost_is_installed(self):
+		res = self.call("session", get_realtime_secret())
+		self.assertEqual(res.status_code, 200)
+		self.assertEqual(res.json["message"], {"installed": True})
 
 	def test_returns_lists_with_the_secret(self):
 		set_settings(enabled=1, hide_live_viewers=1, user_scope=v.USERS_SELECTED, users=[{"user": HIDDEN}])
 		frappe.db.commit()  # nosemgrep: the test client reads through its own connection
 		try:
-			res = self.call(get_socketio_secret())
+			res = self.call("viewer_lists", get_realtime_secret())
 			self.assertEqual(res.status_code, 200)
 			self.assertEqual(res.json["message"], {HIDDEN: [HIDDEN, VISIBLE], VISIBLE: [VISIBLE]})
 		finally:

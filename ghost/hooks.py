@@ -5,7 +5,7 @@ app_description = "Control who shows up as viewing a document: hide users from t
 app_email = "iamimmanuelraj@gmail.com"
 app_license = "agpl-3.0"
 app_logo_url = "/assets/ghost/images/ghost-logo.svg"
-app_home = "/desk/ghost-settings"
+app_home = "/app/ghost-settings"
 
 # Apps
 # ------------------
@@ -33,7 +33,7 @@ doc_events = {
 
 # Realtime
 # --------
-# The live "who's viewing" list is filtered by the app's realtime handlers:
-# ghost/realtime/handlers.py for Frappe's Python realtime server and
-# realtime/handlers.js (at the root of this repository) for the Node server.
-# Both are loaded by Frappe itself; no hook is needed here.
+# Frappe v15's realtime server loads no app code, so the live "who's viewing"
+# list is filtered by Ghost's own realtime server, realtime/server.js at the root
+# of this repository, which runs in place of apps/frappe/socketio.js. See the
+# README for the one-line setup.
