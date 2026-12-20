@@ -1,146 +1,123 @@
+# Copyright (c) 2026, Immanuel Raj and contributors
+# For license information, please see license.txt
+
+"""Ghost's handlers for Frappe's Python realtime server (socketio_backend "python").
+
+Frappe loads this module through its documented per-app realtime extension
+point (``<app>/realtime/handlers.py``). The Node server loads the twin of this
+file, ``realtime/handlers.js`` at the root of the repository.
+
+Frappe's own ``doc_open`` and ``doc_close`` handlers send every viewer's name to
+everyone in the room. To keep hidden users off the wire, ghost takes those two
+events over: Frappe's handlers are unregistered and replaced with the ones
+below. The replacements run on every site served by the realtime process; on a
+site without ghost installed they call Frappe's own handler unchanged, so other
+sites keep Frappe's exact behaviour.
+
+On a site with ghost, each viewer is sent their own list, worked out by
+ghost.visibility, the same rules the REST API and the Node server use. If the
+rules can't be read, each viewer is sent only themselves: Ghost fails closed.
 """
-Custom Socket.io handlers for Ghost app to enhance privacy
-by overriding the default Frappe socket.io behavior
-"""
 
-import frappe
+import asyncio
+import logging
+
+from frappe.realtime import Socket, realtime
+from frappe.realtime import handlers as frappe_handlers
+from frappe.realtime.context import frappe_context
+from frappe.realtime.registry import CORE_APP
+
+logger = logging.getLogger("ghost.realtime")
+
+APP = "ghost"
+TRACKED_KEY = "ghost_open_documents"
+TAKEN_OVER = {
+	"doc_open": frappe_handlers.doc_open,
+	"doc_close": frappe_handlers.doc_close,
+}
 
 
-def notify_doc_viewers(args):
-	"""Override Frappe's doc_viewers notification based on Ghost Settings"""
-	if not (args and args.doctype and args.docname):
+def take_over_frappe_viewer_events() -> None:
+	"""Unregister Frappe's doc_open and doc_close handlers. Safe to call twice."""
+	for event, frappe_fn in TAKEN_OVER.items():
+		registered = realtime.handlers_for(event)
+		registered[:] = [handler for handler in registered if handler.fn is not frappe_fn]
+
+
+take_over_frappe_viewer_events()
+
+
+# Registered as core handlers so they also run on sites without ghost, where
+# they hand straight back to Frappe.
+with realtime.importing_app(CORE_APP):
+
+	@realtime.on("doc_open", allow_guest=True)
+	async def doc_open(socket: Socket, doctype: str, docname: str) -> None:
+		if APP not in socket.installed_apps:
+			return await frappe_handlers.doc_open(socket, doctype, docname)
+
+		room = frappe_handlers.open_doc_room(doctype, docname)
+		if socket.sid not in socket.participants(room):
+			if not await socket.has_permission(doctype, docname):
+				return
+			await socket.join(room)
+
+		tracked = list(socket.get(TRACKED_KEY, []))
+		if [doctype, docname] not in tracked:
+			tracked.append([doctype, docname])
+			await socket.set(TRACKED_KEY, tracked)
+		await notify_doc_viewers(socket, doctype, docname)
+
+	@realtime.on("doc_close", allow_guest=True)
+	async def doc_close(socket: Socket, doctype: str, docname: str) -> None:
+		if APP not in socket.installed_apps:
+			return await frappe_handlers.doc_close(socket, doctype, docname)
+
+		await socket.leave(frappe_handlers.open_doc_room(doctype, docname))
+		tracked = [pair for pair in socket.get(TRACKED_KEY, []) if pair != [doctype, docname]]
+		await socket.set(TRACKED_KEY, tracked)
+		await notify_doc_viewers(socket, doctype, docname)
+
+
+@realtime.on("disconnect", allow_guest=True)
+async def on_disconnect(socket: Socket) -> None:
+	for doctype, docname in socket.get(TRACKED_KEY, []):
+		await notify_doc_viewers(socket, doctype, docname)
+
+
+async def notify_doc_viewers(socket: Socket, doctype: str, docname: str) -> None:
+	"""Send each socket in the open-doc room the viewers it may see."""
+	if not (doctype and docname):
 		return
 
-	socket = args.socket
-	room = f"open_doc:{args.doctype}/{args.docname}"
+	room = frappe_handlers.open_doc_room(doctype, docname)
+	user_by_sid = {}
+	for sid in socket.participants(room):
+		user = await socket.user_of(sid)
+		if user:
+			user_by_sid[sid] = user
 
-	# Check if hiding users is enabled in Ghost Settings
+	users = list(dict.fromkeys(user_by_sid.values()))
+	# Same as Frappe: a lone viewer gets no update about themselves.
+	if len(users) == 1 and users[0] == socket.user:
+		return
+
 	try:
-		hide_global = frappe.db.get_single_value("Ghost Settings", "hide_document_viewers_globally")
-
-		# If global hiding is enabled, hide all users
-		if hide_global:
-			should_hide = True
-			hide_all_users = True
-		else:
-			# Get the settings doc to check doctype-specific and user-specific settings
-			settings = frappe.get_cached_doc("Ghost Settings")
-
-			# Check if this specific doctype should be hidden
-			hide_for_doctype = False
-			if args.doctype and settings.get("doctype_list"):
-				doctype_list = [d.doctype_list for d in settings.doctype_list]
-				invert_doctype_selection = settings.get("invert_doctype_list_selection")
-
-				# If invert is enabled, hide all doctypes EXCEPT those in the list
-				# If invert is disabled, hide ONLY the doctypes in the list
-				if invert_doctype_selection:
-					hide_for_doctype = args.doctype not in doctype_list
-				else:
-					hide_for_doctype = args.doctype in doctype_list
-
-			# When doctype is in the list, we hide all users for that doctype
-			if hide_for_doctype:
-				should_hide = True
-				hide_all_users = True
-			else:
-				# Check for specific users to hide
-				should_hide = False
-				hide_all_users = False
-
-				# Get list of users that should be hidden
-				hidden_users = []
-				if settings.get("users_list"):
-					hidden_users = [u.users_list for u in settings.users_list]
-					invert_users_selection = settings.get("invert_users_list_selection")
-
-					# If we have hidden_users and the socket contains user information
-					# Store hidden_users and invert_users_selection for later use when filtering user lists
-					args.hidden_users = hidden_users
-					args.invert_users_selection = invert_users_selection
+		lists = await asyncio.to_thread(_visible_viewers, socket.site, socket.user, doctype, users)
 	except Exception:
-		should_hide = False
+		logger.exception("ghost: could not work out viewers for %s %s", doctype, docname)
+		lists = {}
 
-	if should_hide and hide_all_users:
-		# If hiding is enabled for all users, emit empty user list
-		socket.nsp.to(room).emit(
+	for sid, user in user_by_sid.items():
+		await socket.emit(
 			"doc_viewers",
-			{
-				"doctype": args.doctype,
-				"docname": args.docname,
-				"users": [],  # Empty list hides all viewers
-			},
+			{"doctype": doctype, "docname": docname, "users": lists.get(user, [user])},
+			room=sid,
 		)
-	else:
-		# If hiding is disabled or we're only hiding specific users,
-		# use original notification behavior but filter out hidden users if needed
-		original_notify = getattr(args, "original_notify", None)
-		if original_notify:
-			original_notify(args)
 
 
-def handlers(socket):
-	"""Register Ghost app's custom socket.io handlers"""
-	# Store reference to original notify_subscribed_doc_users
-	original_notify = socket._module_handlers.get("frappe").notify_subscribed_doc_users
+def _visible_viewers(site: str, user: str, doctype: str, users: list[str]) -> dict[str, list[str]]:
+	with frappe_context(site, user):
+		from ghost import visibility
 
-	# Create a custom handler with access to the original
-	def custom_notify_handler(args):
-		args.original_notify = original_notify
-
-		# Store the original function to call later
-		original_function = original_notify
-
-		# Create a wrapper function that can filter users if needed
-		def filtered_notify(args):
-			# If we have hidden_users, we need to intercept and filter the notification
-			if hasattr(args, "hidden_users") and args.hidden_users:
-				# This is a socket.io handler, so we need to extract users from the socket message
-				socket = args.socket
-				room = f"open_doc:{args.doctype}/{args.docname}"
-
-				# Get all users in this room
-				try:
-					users = (
-						list(socket.socketio.server.rooms[socket.sid][room])
-						if room in socket.socketio.server.rooms.get(socket.sid, {})
-						else []
-					)
-
-					# Check if we should invert the users list
-					invert_users_selection = getattr(args, "invert_users_selection", False)
-
-					if invert_users_selection:
-						# If invert is enabled, show only users in the hidden_users list
-						users = [user for user in users if user in args.hidden_users]
-					else:
-						# If invert is disabled, hide users in the hidden_users list
-						users = [user for user in users if user not in args.hidden_users]
-
-					# Send filtered user list
-					socket.nsp.to(room).emit(
-						"doc_viewers",
-						{
-							"doctype": args.doctype,
-							"docname": args.docname,
-							"users": users,
-						},
-					)
-				except Exception:
-					# If any error, fall back to original function
-					original_function(args)
-			else:
-				# If no hidden users, just call the original function
-				original_function(args)
-
-		# Set the notify function to our filtered version
-		args.original_notify = filtered_notify
-
-		# Call the main function
-		notify_doc_viewers(args)
-
-	# Override with our custom version that checks settings
-	if original_notify:
-		socket._module_handlers.get("frappe").notify_subscribed_doc_users = custom_notify_handler
-
-	return
+		return visibility.visible_viewers(doctype, users, users)
