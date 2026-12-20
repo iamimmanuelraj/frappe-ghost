@@ -420,9 +420,35 @@ const plus = (d, minutes) => new Date(d.getTime() + minutes * 60000);
 			console.log(`ok    ${label}`);
 		}
 	}
+	// Everything else Frappe sends in realtime still arrives, with Ghost on.
+	{
+		await settings(admin, { enabled: 1, hide_live_viewers: 1 });
+		const wire = [];
+		const socket = await connect(sids[ALICE], ALICE, wire);
+		let updates = 0;
+		socket.on("list_update", (data) => data && data.doctype === "Note" && updates++);
+		socket.emit("doctype_subscribe", "Note");
+		await sleep(800);
+		const extra = (
+			await call(admin, "POST", "/api/resource/Note", {
+				title: "Ghost e2e list update",
+				public: 1,
+			})
+		).data.name;
+		await sleep(1500);
+		socket.close();
+		await call(admin, "DELETE", `/api/resource/Note/${extra}`);
+		if (updates > 0) {
+			console.log("ok    other realtime events still arrive");
+		} else {
+			failed++;
+			console.log("FAIL  other realtime events still arrive: no list_update reached Alice");
+		}
+	}
+
 	await settings(admin, OFF);
 	await call(admin, "DELETE", `/api/resource/Note/${note}`);
-	console.log(`\n${cases.length - failed} of ${cases.length} realtime cases passed`);
+	console.log(`\n${cases.length + 1 - failed} of ${cases.length + 1} realtime cases passed`);
 	process.exit(failed ? 1 : 0);
 })().catch((err) => {
 	console.error(err);

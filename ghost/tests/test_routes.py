@@ -9,7 +9,7 @@
   with exempt roles, and its socket-secret guard.
 
 The realtime servers themselves are exercised end to end by
-ghost/tests/realtime_e2e.py against a running bench (see the README)."""
+ghost/tests/realtime_e2e.js against a running bench (see the README)."""
 
 from datetime import timedelta
 from unittest.mock import patch
@@ -206,11 +206,13 @@ class TestViewHistoryOverHTTP(FrappeAPITestCase):
 		)
 		self.assertEqual([r["viewed_by"] for r in res.json["message"]], [VISIBLE])
 
+		# Signed in by cookie: Frappe v15's get_count passes unknown arguments on.
 		res = self.get(
 			self.method("frappe.client.get_count"),
-			{"sid": sid, "doctype": "View Log", "filters": filters},
+			{"doctype": "View Log", "filters": filters},
+			headers={"Cookie": f"sid={sid}"},
 		)
-		self.assertEqual(res.json["message"], 1)
+		self.assertEqual(res.json.get("message"), 1, res.json)
 
 		res = self.get(
 			self.method("frappe.desk.form.load.getdoc"),

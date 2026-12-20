@@ -99,7 +99,7 @@ Ghost is meant to be relied on, so it is tested hard:
 - **Every combination of settings**: 2 × 2 × 2 × 3 × 3 × 3 × 2 settings for 2 features, 2 users, 2 DocTypes and 5 moments, 11,520 checks against a hand-written truth table.
 - **Time windows**: boundaries, overnight windows, weekdays, whole-day windows, open-ended ranges and per-user windows.
 - **Every route for View History**: Desk's form load, the deferred insert, `/api/resource`, `frappe.client.get_list`, `frappe.client.get_count` and the realtime list update.
-- **Live viewers end to end**: `ghost/tests/realtime_e2e.js` opens one document with three real Socket.IO clients through 17 scenarios, on both the Node and the Python realtime servers. It fails if any client is ever sent a hidden user's name.
+- **Live viewers end to end**: `ghost/tests/realtime_e2e.js` opens one document with three real Socket.IO clients through 17 scenarios on both the Node and the Python realtime servers, and checks that Frappe's other realtime events still arrive. It fails if any client is ever sent a hidden user's name.
 - **Settings validation and permissions**, and the realtime endpoint's guards.
 
 ```bash

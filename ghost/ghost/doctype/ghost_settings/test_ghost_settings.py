@@ -48,10 +48,15 @@ class TestGhostSettings(IntegrationTestCase):
 		set_settings(user_scope=v.USERS_SELECTED, users=[row])
 
 	def test_row_window_needs_both_times(self):
-		self.assertRejected(
-			user_scope=v.USERS_SELECTED,
-			users=[{"user": USER, "own_window": 1, "from_time": "09:00:00", "to_time": None}],
-		)
+		# Checked on the controller directly: on save Frappe v15 fills an empty Time field
+		# in a new row with the current time, so the gap can only come from an import.
+		doc = frappe.get_doc("Ghost Settings")
+		doc.user_scope = v.USERS_SELECTED
+		doc.set("users", [])
+		doc.append("users", {"user": USER, "own_window": 1, "from_time": "09:00:00"})
+		doc.users[0].to_time = None
+		with self.assertRaises(frappe.ValidationError):
+			doc.run_method("validate")
 
 	def test_row_times_are_ignored_without_own_window(self):
 		"""New rows get the current time filled in; that must not hide anyone by itself."""

@@ -32,8 +32,11 @@ def execute():
 		.where((singles.doctype == "Ghost Settings") & singles.field.isin(OLD_FIELDS))
 		.run()
 	)
-	doctypes = old_rows("DocType List", OLD_TABLES["DocType List"])
-	users = old_rows("User List", OLD_TABLES["User List"])
+	# Rows that point at a DocType or user that no longer exists are dropped.
+	doctypes = [
+		d for d in old_rows("DocType List", OLD_TABLES["DocType List"]) if frappe.db.exists("DocType", d)
+	]
+	users = [u for u in old_rows("User List", OLD_TABLES["User List"]) if frappe.db.exists("User", u)]
 
 	settings = frappe.get_single("Ghost Settings")
 	if frappe.utils.cint(old.get("hide_document_viewers_globally")):
@@ -46,8 +49,7 @@ def execute():
 			else "Selected DocTypes"
 		)
 		for name in doctypes:
-			if frappe.db.exists("DocType", name):
-				settings.append("doctypes", {"document_type": name})
+			settings.append("doctypes", {"document_type": name})
 		if users:
 			print(
 				"Ghost: 0.x hid everyone on some DocTypes and some users everywhere. "
@@ -61,8 +63,7 @@ def execute():
 			else "Selected Users"
 		)
 		for name in users:
-			if frappe.db.exists("User", name):
-				settings.append("users", {"user": name})
+			settings.append("users", {"user": name})
 
 	if settings.enabled:
 		settings.flags.ignore_mandatory = True
