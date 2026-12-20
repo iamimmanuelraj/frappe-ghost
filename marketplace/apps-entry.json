@@ -1,0 +1,13 @@
+{
+  "name": "ghost",
+  "title": "Ghost",
+  "description": "Hide chosen users from the live viewer list and view history, by user, DocType and schedule.",
+  "repo": "https://github.com/iamimmanuelraj/ghost",
+  "logo_url": "https://raw.githubusercontent.com/iamimmanuelraj/ghost/version-16/ghost/public/images/ghost-logo.png",
+  "website": "https://github.com/iamimmanuelraj/ghost",
+  "documentation": "https://github.com/iamimmanuelraj/ghost#readme",
+  "categories": ["Privacy", "Utility"],
+  "category": "Utilities",
+  "stars": 0,
+  "releases": "apps/ghost.json"
+}
