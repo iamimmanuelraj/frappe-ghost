@@ -68,17 +68,19 @@ class GhostSettings(Document):
 		if not self.users:
 			frappe.throw(_("Add at least one user to the Users table."), title=_("Who to Hide"))
 		for row in self.users:
-			if (row.from_time or row.to_time) and self.user_scope != visibility.USERS_SELECTED:
+			if not row.own_window:
+				continue
+			if self.user_scope != visibility.USERS_SELECTED:
 				frappe.throw(
-					_("Row {0}: time windows only apply when hiding Selected Users.").format(row.idx),
+					_("Row {0}: Own Time Window only applies when hiding Selected Users.").format(row.idx),
 					title=_("Who to Hide"),
 				)
-			if bool(row.from_time) != bool(row.to_time):
+			if not (row.from_time and row.to_time):
 				frappe.throw(
-					_("Row {0}: set both From Time and To Time, or leave both empty.").format(row.idx),
+					_("Row {0}: set both From Time and To Time for its own time window.").format(row.idx),
 					title=_("Who to Hide"),
 				)
-		if any(row.from_time for row in self.users):
+		if any(row.own_window for row in self.users):
 			self.validate_weekdays()
 
 	def validate_doctypes(self):

@@ -292,7 +292,12 @@ const plus = (d, minutes) => new Date(d.getTime() + minutes * 60000);
 					hide_live_viewers: 1,
 					user_scope: "Selected Users",
 					users: [
-						{ user: BOB, from_time: hms(plus(now, -30)), to_time: hms(plus(now, 30)) },
+						{
+							user: BOB,
+							own_window: 1,
+							from_time: hms(plus(now, -30)),
+							to_time: hms(plus(now, 30)),
+						},
 					],
 				},
 				{ [ALICE]: [ALICE, CAROL], [BOB]: EVERYONE, [CAROL]: [ALICE, CAROL] },
@@ -304,7 +309,12 @@ const plus = (d, minutes) => new Date(d.getTime() + minutes * 60000);
 					hide_live_viewers: 1,
 					user_scope: "Selected Users",
 					users: [
-						{ user: BOB, from_time: hms(plus(now, 60)), to_time: hms(plus(now, 90)) },
+						{
+							user: BOB,
+							own_window: 1,
+							from_time: hms(plus(now, 60)),
+							to_time: hms(plus(now, 90)),
+						},
 					],
 				},
 				{ [ALICE]: EVERYONE, [BOB]: EVERYONE, [CAROL]: EVERYONE },
@@ -312,6 +322,23 @@ const plus = (d, minutes) => new Date(d.getTime() + minutes * 60000);
 		);
 	}
 	cases.push(
+		[
+			"Bob's row carries times but Own Time Window is off",
+			{
+				enabled: 1,
+				hide_live_viewers: 1,
+				user_scope: "Selected Users",
+				users: [
+					{
+						user: BOB,
+						own_window: 0,
+						from_time: hms(plus(now, 60)),
+						to_time: hms(plus(now, 90)),
+					},
+				],
+			},
+			{ [ALICE]: [ALICE, CAROL], [BOB]: EVERYONE, [CAROL]: [ALICE, CAROL] },
+		],
 		[
 			"hide Bob in a date range around now",
 			{
