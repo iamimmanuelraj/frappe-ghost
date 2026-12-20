@@ -6,6 +6,7 @@
  "engine": "InnoDB",
  "field_order": [
   "user",
+  "own_window",
   "from_time",
   "to_time"
  ],
@@ -19,16 +20,28 @@
    "reqd": 1
   },
   {
+   "default": "0",
+   "description": "Hide this user only between From Time and To Time each day, on the days ticked under When to Hide.",
+   "fieldname": "own_window",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Own Time Window"
+  },
+  {
+   "depends_on": "own_window",
    "fieldname": "from_time",
    "fieldtype": "Time",
    "in_list_view": 1,
-   "label": "From Time"
+   "label": "From Time",
+   "mandatory_depends_on": "own_window"
   },
   {
+   "depends_on": "own_window",
    "fieldname": "to_time",
    "fieldtype": "Time",
    "in_list_view": 1,
-   "label": "To Time"
+   "label": "To Time",
+   "mandatory_depends_on": "own_window"
   }
  ],
  "istable": 1,

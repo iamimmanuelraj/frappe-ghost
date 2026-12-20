@@ -77,4 +77,10 @@ def set_settings(**values) -> None:
 		}
 	)
 	doc.update(values)
+	# Set each row's values as given, including empty ones, over any defaults
+	# Frappe filled in when the row was made.
+	for table in ("users", "doctypes", "exempt_roles"):
+		for row, given in zip(doc.get(table), values.get(table) or [], strict=False):
+			for field, value in given.items():
+				row.set(field, value)
 	doc.save(ignore_permissions=True)

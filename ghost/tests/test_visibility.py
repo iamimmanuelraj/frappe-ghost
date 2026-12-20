@@ -67,9 +67,10 @@ def make_settings(
 	exempt_roles=(),
 	**extra,
 ):
-	row = frappe._dict(user=HIDDEN, from_time=None, to_time=None)
+	# A row without Own Time Window still carries times, as Frappe fills Time fields in.
+	row = frappe._dict(user=HIDDEN, own_window=0, from_time="08:00:00", to_time="08:00:01")
 	if row_window:
-		row.update(from_time="13:00:00", to_time="14:00:00")
+		row.update(own_window=1, from_time="13:00:00", to_time="14:00:00")
 	settings = frappe._dict(
 		enabled=enabled,
 		hide_live_viewers=live,

@@ -43,12 +43,25 @@ class TestGhostSettings(IntegrationTestCase):
 		self.assertRejected(doctype_scope=v.DOCTYPES_EXCEPT)
 
 	def test_row_windows_only_with_selected_users(self):
-		row = {"user": USER, "from_time": "09:00:00", "to_time": "10:00:00"}
+		row = {"user": USER, "own_window": 1, "from_time": "09:00:00", "to_time": "10:00:00"}
 		self.assertRejected(user_scope=v.USERS_EXCEPT, users=[row])
 		set_settings(user_scope=v.USERS_SELECTED, users=[row])
 
 	def test_row_window_needs_both_times(self):
-		self.assertRejected(user_scope=v.USERS_SELECTED, users=[{"user": USER, "from_time": "09:00:00"}])
+		self.assertRejected(
+			user_scope=v.USERS_SELECTED,
+			users=[{"user": USER, "own_window": 1, "from_time": "09:00:00", "to_time": None}],
+		)
+
+	def test_row_times_are_ignored_without_own_window(self):
+		"""New rows get the current time filled in; that must not hide anyone by itself."""
+		set_settings(
+			enabled=1,
+			hide_live_viewers=1,
+			user_scope=v.USERS_SELECTED,
+			users=[{"user": USER, "own_window": 0, "from_time": "00:00:00", "to_time": "00:00:01"}],
+		)
+		self.assertTrue(v.is_hidden(USER, v.FEATURE_LIVE_VIEWERS, "Note", at="2026-01-14 12:00:00"))
 
 	def test_daily_window_needs_times_and_a_day(self):
 		self.assertRejected(schedule=v.SCHEDULE_DAILY, from_time="09:00:00")

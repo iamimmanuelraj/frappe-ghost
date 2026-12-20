@@ -29,7 +29,7 @@ Each feature applies to the users, DocTypes and times you choose:
 | **Who to Hide** | Everyone, Selected Users, or Everyone Except Selected Users |
 | **Where to Hide** | All DocTypes, Selected DocTypes, or All DocTypes Except Selected |
 | **When to Hide** | Always, a Daily Time Window on chosen weekdays, or a Date and Time Range |
-| **Per-user windows** | With Selected Users, a row can carry its own From and To time, for example "hide Bob from 13:00 to 14:00 on weekdays" |
+| **Per-user windows** | With Selected Users, tick Own Time Window on a row to give that user their own From and To time, for example "hide Bob from 13:00 to 14:00 on weekdays" |
 | **Exceptions** | Roles That Can See Hidden Users still see everyone in the live viewer list |
 
 A user is hidden when Ghost is enabled, the feature is on, and the user, the DocType and the moment are all in scope. Everyone always sees themselves.
@@ -99,7 +99,7 @@ Ghost is meant to be relied on, so it is tested hard:
 - **Every combination of settings**: 2 × 2 × 2 × 3 × 3 × 3 × 2 settings for 2 features, 2 users, 2 DocTypes and 5 moments, 11,520 checks against a hand-written truth table.
 - **Time windows**: boundaries, overnight windows, weekdays, whole-day windows, open-ended ranges and per-user windows.
 - **Every route for View History**: Desk's form load, the deferred insert, `/api/resource`, `frappe.client.get_list`, `frappe.client.get_count` and the realtime list update.
-- **Live viewers end to end**: `ghost/tests/realtime_e2e.js` opens one document with three real Socket.IO clients through 16 scenarios, on both the Node and the Python realtime servers. It fails if any client is ever sent a hidden user's name.
+- **Live viewers end to end**: `ghost/tests/realtime_e2e.js` opens one document with three real Socket.IO clients through 17 scenarios, on both the Node and the Python realtime servers. It fails if any client is ever sent a hidden user's name.
 - **Settings validation and permissions**, and the realtime endpoint's guards.
 
 ```bash

@@ -82,7 +82,7 @@
   },
   {
    "depends_on": "eval:doc.user_scope!='Everyone'",
-   "description": "With Selected Users, a row's From and To times hide that user only during that window each day, on the days ticked under When. Leave them empty to follow the schedule under When.",
+   "description": "With Selected Users, tick Own Time Window on a row to hide that user only between its From and To times each day, on the days ticked under When to Hide. Other rows follow the schedule under When to Hide.",
    "fieldname": "users",
    "fieldtype": "Table",
    "label": "Users",

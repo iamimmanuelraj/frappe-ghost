@@ -16,7 +16,7 @@ A user is hidden for a feature when all of these hold:
 3. The DocType is in scope ("All DocTypes", "Selected DocTypes" or "All
    DocTypes Except Selected").
 4. The moment falls inside the schedule: the user's own time window when the
-   row has one, otherwise the global schedule ("Always", "Daily Time Window"
+   row has Own Time Window ticked, otherwise the global schedule ("Always", "Daily Time Window"
    or "Date and Time Range").
 
 A viewer always sees themselves, and a viewer holding one of the "Roles That
@@ -88,7 +88,7 @@ def is_hidden(
 		return False
 
 	moment = get_datetime(at) if at else now_datetime()
-	if row is not None and (row.from_time or row.to_time):
+	if row is not None and row.get("own_window"):
 		return _in_daily_window(moment, row.from_time, row.to_time, _weekdays(settings))
 	return _in_schedule(settings, moment)
 
