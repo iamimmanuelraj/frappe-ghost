@@ -79,6 +79,9 @@ jobs:
         run: |
           sudo apt update
           sudo apt-get install mariadb-client
+          # The runner's MariaDB 11 client asks for TLS by default; the MariaDB 10.11
+          # service, the version Frappe v15 targets, doesn't offer it.
+          printf '[client]\nskip-ssl\n' > ~/.my.cnf
 
       - name: Setup
         run: |
