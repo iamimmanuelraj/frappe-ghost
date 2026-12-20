@@ -3,12 +3,11 @@ name: CI
 on:
   push:
     branches:
-      - develop
-      - version-16
+      - version-15
   pull_request:
 
 concurrency:
-  group: version-16-ghost-${{ github.event.number }}
+  group: version-15-ghost-${{ github.event.number }}
   cancel-in-progress: true
 
 jobs:
@@ -28,7 +27,7 @@ jobs:
         ports:
           - 11000:6379
       mariadb:
-        image: mariadb:11.8
+        image: mariadb:10.11
         env:
           MYSQL_ROOT_PASSWORD: root
         ports:
@@ -47,7 +46,7 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v6
         with:
-          python-version: '3.14'
+          python-version: '3.12'
 
       - name: Setup Node
         uses: actions/setup-node@v6
@@ -84,7 +83,7 @@ jobs:
       - name: Setup
         run: |
           pip install frappe-bench
-          bench init --frappe-branch version-16 --skip-redis-config-generation --skip-assets --python "$(which python)" ~/frappe-bench
+          bench init --frappe-branch version-15 --skip-redis-config-generation --skip-assets --python "$(which python)" ~/frappe-bench
 
       - name: Install
         working-directory: /home/runner/frappe-bench
@@ -105,25 +104,17 @@ jobs:
         env:
           TYPE: server
 
-      - name: Realtime end-to-end on the Node and Python servers
+      - name: Realtime end-to-end on Ghost's realtime server
         working-directory: /home/runner/frappe-bench
         run: |
           bench set-config -g default_site test_site
-          bench set-config -g socketio_backend node
           nohup bench serve --port 8000 > web.log 2>&1 &
-          nohup bench socketio > socketio-node.log 2>&1 &
+          nohup node apps/ghost/realtime/server.js > socketio-ghost.log 2>&1 &
           timeout 120 bash -c 'until curl -sf -o /dev/null http://127.0.0.1:8000/api/method/ping; do sleep 2; done'
-          timeout 60 bash -c 'until nc -z 127.0.0.1 9000; do sleep 1; done'
-          node apps/ghost/ghost/tests/realtime_e2e.js --site test_site --client apps/frappe/node_modules/socket.io-client
-
-          pkill -f socketio.js || true
-          bench set-config -g socketio_backend python
-          nohup bench socketio > socketio-python.log 2>&1 &
-          sleep 3
           timeout 60 bash -c 'until nc -z 127.0.0.1 9000; do sleep 1; done'
           node apps/ghost/ghost/tests/realtime_e2e.js --site test_site --client apps/frappe/node_modules/socket.io-client
 
       - name: Realtime server logs
         if: failure()
         working-directory: /home/runner/frappe-bench
-        run: tail -n 100 web.log socketio-node.log socketio-python.log || true
+        run: tail -n 100 web.log socketio-ghost.log || true
