@@ -25,7 +25,7 @@ Two Ghost layouts are understood:
 Rows that point at a user, DocType or role that no longer exists are dropped."""
 
 import frappe
-from frappe.utils import cint
+from frappe.utils import cast, cint
 
 GHOST_SETTINGS = "Ghost Settings"
 SETTINGS = "Presence Settings"
@@ -95,14 +95,18 @@ def copy_current(settings, ghost: dict) -> bool:
 	for df in meta.fields:
 		if df.fieldtype in frappe.model.table_fields or df.fieldname not in ghost:
 			continue
-		settings.set(df.fieldname, ghost[df.fieldname])
+		settings.set(df.fieldname, typed(df.fieldtype, ghost[df.fieldname]))
 
 	for ghost_doctype, table_field, link in GHOST_TABLES:
 		settings.set(table_field, [])
 		fields = ROW_FIELDS.get(table_field, (link,))
+		row_meta = frappe.get_meta(meta.get_field(table_field).options)
 		for row in ghost_rows(ghost_doctype, table_field, fields):
 			if row.get(link) and frappe.db.exists(LINKS[link], row[link]):
-				settings.append(table_field, {f: row.get(f) for f in fields})
+				settings.append(
+					table_field,
+					{f: typed(row_meta.get_field(f).fieldtype, row.get(f)) for f in row},
+				)
 	return True
 
 
@@ -142,6 +146,13 @@ def copy_v0(settings, ghost: dict) -> bool:
 	else:
 		return False
 	return True
+
+
+def typed(fieldtype: str, value):
+	"""Ghost's values come back as stored text; give them their field's type."""
+	if value in (None, ""):
+		return None
+	return cast(fieldtype, value)
 
 
 def ghost_rows(doctype: str, parentfield: str, fields: tuple[str, ...]) -> list[dict]:
