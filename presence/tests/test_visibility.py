@@ -4,7 +4,7 @@
 """Every Presence setting alone and in every combination, against a hand-written truth table.
 
 The expected results below are written out by hand (when a moment is inside a
-window, which user and DocType are in scope), not computed with presence's own
+window, which user and DocType are in scope), not computed with Presence's own
 helpers, so the rules are checked against an independent answer."""
 
 from datetime import datetime
