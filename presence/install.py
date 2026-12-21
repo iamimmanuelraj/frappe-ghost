@@ -25,7 +25,7 @@ Two Ghost layouts are understood:
 Rows that point at a user, DocType or role that no longer exists are dropped."""
 
 import frappe
-from frappe.utils import cast, cint
+from frappe.utils import cint, flt
 
 GHOST_SETTINGS = "Ghost Settings"
 SETTINGS = "Presence Settings"
@@ -149,10 +149,15 @@ def copy_v0(settings, ghost: dict) -> bool:
 
 
 def typed(fieldtype: str, value):
-	"""Ghost's values come back as stored text; give them their field's type."""
+	"""Ghost's values come back as stored text. Numbers and checks get their type;
+	other values, such as times, stay as text, which every database accepts."""
 	if value in (None, ""):
 		return None
-	return cast(fieldtype, value)
+	if fieldtype in ("Check", "Int"):
+		return cint(value)
+	if fieldtype in ("Float", "Currency", "Percent"):
+		return flt(value)
+	return value
 
 
 def ghost_rows(doctype: str, parentfield: str, fields: tuple[str, ...]) -> list[dict]:
