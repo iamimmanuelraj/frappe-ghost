@@ -7,7 +7,7 @@ on:
   pull_request:
 
 concurrency:
-  group: version-15-ghost-${{ github.event.number }}
+  group: version-15-presence-${{ github.event.number }}
   cancel-in-progress: true
 
 jobs:
@@ -91,10 +91,10 @@ jobs:
       - name: Install
         working-directory: /home/runner/frappe-bench
         run: |
-          bench get-app ghost $GITHUB_WORKSPACE
+          bench get-app presence $GITHUB_WORKSPACE
           bench setup requirements --dev
           bench new-site --db-root-password root --admin-password admin test_site
-          bench --site test_site install-app ghost
+          bench --site test_site install-app presence
           bench build
         env:
           CI: 'Yes'
@@ -103,21 +103,21 @@ jobs:
         working-directory: /home/runner/frappe-bench
         run: |
           bench --site test_site set-config allow_tests true
-          bench --site test_site run-tests --app ghost
+          bench --site test_site run-tests --app presence
         env:
           TYPE: server
 
-      - name: Realtime end-to-end on Ghost's realtime server
+      - name: Realtime end-to-end on Presence's realtime server
         working-directory: /home/runner/frappe-bench
         run: |
           bench set-config -g default_site test_site
           nohup bench serve --port 8000 > web.log 2>&1 &
-          nohup node apps/ghost/realtime/server.js > socketio-ghost.log 2>&1 &
+          nohup node apps/presence/realtime/server.js > socketio-presence.log 2>&1 &
           timeout 120 bash -c 'until curl -sf -o /dev/null http://127.0.0.1:8000/api/method/ping; do sleep 2; done'
           timeout 60 bash -c 'until nc -z 127.0.0.1 9000; do sleep 1; done'
-          node apps/ghost/ghost/tests/realtime_e2e.js --site test_site --client apps/frappe/node_modules/socket.io-client
+          node apps/presence/presence/tests/realtime_e2e.js --site test_site --client apps/frappe/node_modules/socket.io-client
 
       - name: Realtime server logs
         if: failure()
         working-directory: /home/runner/frappe-bench
-        run: tail -n 100 web.log socketio-ghost.log || true
+        run: tail -n 100 web.log socketio-presence.log || true

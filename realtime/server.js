@@ -1,17 +1,17 @@
 // Copyright (c) 2026, Immanuel Raj and contributors
 // For license information, please see license.txt
 //
-// Ghost's realtime server for Frappe v15.
+// Presence's realtime server for Frappe v15.
 //
 // Frappe v15's realtime server (apps/frappe/socketio.js) loads no app code, so there is
 // no place for an app to filter the live "who's viewing" list. This file starts the
 // same server, built from Frappe's own pieces (its authentication, its handlers, its
-// Redis bridge), and adds Ghost's handlers on sites where Ghost is installed. Sites
-// without Ghost get Frappe's exact behaviour.
+// Redis bridge), and adds Presence's handlers on sites where Presence is installed. Sites
+// without Presence get Frappe's exact behaviour.
 //
 // Run it in place of apps/frappe/socketio.js, from the bench directory:
 //
-//     node apps/ghost/realtime/server.js
+//     node apps/presence/realtime/server.js
 //
 // The server wiring below follows apps/frappe/realtime/index.js (MIT licensed,
 // Copyright (c) Frappe Technologies) so that everything else keeps working as before.
@@ -28,10 +28,10 @@ const { get_conf, get_redis_subscriber } = require(path.join(FRAPPE, "node_utils
 const authenticate = require(path.join(FRAPPE, "realtime/middlewares/authenticate"));
 const frappe_handlers = require(path.join(FRAPPE, "realtime/handlers/frappe_handlers"));
 const { frappe_request } = require(path.join(FRAPPE, "realtime/utils"));
-const ghost_handlers = require("./ghost_handlers");
+const presence_handlers = require("./presence_handlers");
 
 const conf = get_conf();
-const SECRET_KEY = "ghost_realtime_secret";
+const SECRET_KEY = "presence_realtime_secret";
 
 const server = http.createServer();
 const io = new Server(server, {
@@ -42,11 +42,11 @@ const io = new Server(server, {
 // One namespace per site, validated by Frappe's authentication middleware.
 const realtime = io.of(/^\/.*$/);
 realtime.use(authenticate);
-realtime.use(ghost_session);
+realtime.use(presence_session);
 
 realtime.on("connection", (socket) => {
 	frappe_handlers(realtime, socket);
-	if (socket.ghost) ghost_handlers(socket, () => secret);
+	if (socket.presence) presence_handlers(socket, () => secret);
 
 	// esbuild "open in editor" on error
 	socket.on("open_in_editor", async (data) => {
@@ -55,7 +55,7 @@ realtime.on("connection", (socket) => {
 	});
 });
 
-// Shared with the web server through Redis, so Ghost's endpoints only answer this server.
+// Shared with the web server through Redis, so Presence's endpoints only answer this server.
 let secret = null;
 async function load_secret() {
 	const client = get_redis_subscriber("redis_queue");
@@ -65,20 +65,20 @@ async function load_secret() {
 	await client.quit();
 }
 
-// Is Ghost installed on this socket's site? Asked once per connection. Only a site
+// Is Presence installed on this socket's site? Asked once per connection. Only a site
 // that answers that it isn't gets Frappe's plain behaviour; any other failure keeps
-// Ghost's filtering on, so it fails closed.
-function ghost_session(socket, next) {
-	socket.ghost = true;
-	const req = frappe_request("/api/method/ghost.api.realtime.session", socket);
+// Presence's filtering on, so it fails closed.
+function presence_session(socket, next) {
+	socket.presence = true;
+	const req = frappe_request("/api/method/presence.api.realtime.session", socket);
 	if (!req) return next();
-	req.set("X-Ghost-Realtime-Secret", secret || "")
+	req.set("X-Presence-Realtime-Secret", secret || "")
 		.type("form")
 		.then((res) => {
-			socket.ghost = !(res.body && res.body.message && res.body.message.installed === false);
+			socket.presence = !(res.body && res.body.message && res.body.message.installed === false);
 		})
 		.catch((err) => {
-			if (err.status === 404) socket.ghost = false;
+			if (err.status === 404) socket.presence = false;
 		})
 		.finally(() => next());
 }
@@ -104,9 +104,9 @@ const subscriber = get_redis_subscriber();
 	const port = conf.socketio_port;
 	server.listen(uds || port, () => {
 		if (uds) {
-			console.log(`Realtime service (with Ghost) listening on UDS: ${uds}`);
+			console.log(`Realtime service (with Presence) listening on UDS: ${uds}`);
 		} else {
-			console.log(`Realtime service (with Ghost) listening on: ws://0.0.0.0:${port}`);
+			console.log(`Realtime service (with Presence) listening on: ws://0.0.0.0:${port}`);
 		}
 	});
 })();
