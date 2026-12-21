@@ -3,7 +3,7 @@
 	<h1>Presence</h1>
 	<p>Control who shows up as viewing a document in Frappe.</p>
 	<p>
-		<a href="https://github.com/iamimmanuelraj/frappe-ghost/actions/workflows/ci.yml"><img src="https://github.com/iamimmanuelraj/frappe-ghost/actions/workflows/ci.yml/badge.svg?branch=version-16" alt="CI"></a>
+		<a href="https://github.com/iamimmanuelraj/presence/actions/workflows/ci.yml"><img src="https://github.com/iamimmanuelraj/presence/actions/workflows/ci.yml/badge.svg?branch=version-16" alt="CI"></a>
 		<img src="https://img.shields.io/badge/Frappe-v16-0089FF" alt="Frappe v16">
 		<img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="License: AGPL-3.0">
 	</p>
@@ -14,9 +14,9 @@ Frappe shows the people who are looking at a form as avatars at the top of it, a
 The hiding happens on the server, so it holds however a document is reached: Desk, the [Frappe JS SDK](https://github.com/frappe/frappe-js-sdk), the [Frappe React SDK](https://github.com/The-Commit-Company/frappe-react-sdk), the REST and RPC API, or a raw Socket.IO connection.
 
 <p align="center">
-	<a href="https://www.youtube.com/watch?v=kb_WalSj_9E"><img src="https://github.com/iamimmanuelraj/frappe-ghost/raw/develop/docs/videos/ghost-launch-readme.jpg" width="720" alt="Watch the Presence launch video (23 seconds)"></a>
+	<a href="https://www.youtube.com/watch?v=kb_WalSj_9E"><img src="https://github.com/iamimmanuelraj/presence/raw/develop/docs/videos/ghost-launch-readme.jpg" width="720" alt="Watch the Presence launch video (23 seconds)"></a>
 	<br>
-	<a href="https://github.com/iamimmanuelraj/frappe-ghost/tree/develop/docs/videos">More videos: a demo, an intro, a feature showcase and a vertical teaser</a>
+	<a href="https://github.com/iamimmanuelraj/presence/tree/develop/docs/videos">More videos: a demo, an intro, a feature showcase and a vertical teaser</a>
 </p>
 
 ## Features
@@ -48,7 +48,7 @@ Presence needs Frappe v16. It works with both of Frappe's realtime servers (Node
 
 ```bash
 cd ~/frappe-bench
-bench get-app https://github.com/iamimmanuelraj/frappe-ghost --branch version-16
+bench get-app https://github.com/iamimmanuelraj/presence --branch version-16
 bench --site your-site install-app presence
 bench restart
 ```
@@ -99,7 +99,7 @@ Apart from that realtime takeover, Presence uses only Frappe's documented extens
 Presence was called Ghost until it was renamed. Frappe can't rename an installed app, so a site moves over in three steps:
 
 ```bash
-bench get-app https://github.com/iamimmanuelraj/frappe-ghost --branch version-16
+bench get-app https://github.com/iamimmanuelraj/presence --branch version-16
 bench --site your-site install-app presence   # copies Ghost's settings
 bench --site your-site uninstall-app ghost
 bench remove-app ghost
