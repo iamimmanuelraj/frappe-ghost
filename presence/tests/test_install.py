@@ -13,10 +13,13 @@ from frappe.tests.utils import FrappeTestCase as IntegrationTestCase
 from frappe.utils import get_time
 
 from presence.install import import_from_ghost
-from presence.tests.utils import ROLE, TRACKED_DOCTYPE, make_doctype, make_role, make_user, set_settings
+from presence.tests.utils import set_settings
 
-USER = "presence-import@example.com"
-OTHER = "presence-import-other@example.com"
+# Records every site has, so these tests create nothing that outlives them.
+USER = "Administrator"
+OTHER = "Guest"
+ROLE = "System Manager"
+TRACKED_DOCTYPE = "Note"
 MISSING = "presence-import-missing@example.com"
 
 CURRENT_TABLES = {
@@ -50,14 +53,6 @@ def set_ghost_singles(values: dict) -> None:
 
 
 class TestImportFromGhost(IntegrationTestCase):
-	@classmethod
-	def setUpClass(cls):
-		super().setUpClass()
-		make_role(ROLE)
-		make_user(USER)
-		make_user(OTHER)
-		make_doctype(TRACKED_DOCTYPE)
-
 	def setUp(self):
 		self.drop_ghost()
 		set_settings()
