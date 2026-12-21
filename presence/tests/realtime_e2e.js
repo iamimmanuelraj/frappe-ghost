@@ -117,7 +117,10 @@ const OFF = {
 };
 
 async function settings(admin, values) {
-	await call(admin, "PUT", "/api/resource/Presence Settings/Presence Settings", { ...OFF, ...values });
+	await call(admin, "PUT", "/api/resource/Presence Settings/Presence Settings", {
+		...OFF,
+		...values,
+	});
 }
 
 function connect(sid, user, wire) {

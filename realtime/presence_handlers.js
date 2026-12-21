@@ -95,7 +95,10 @@ async function notify_doc_viewers(socket, doctype, docname) {
 			.query({ doctype, users: JSON.stringify(users) });
 		lists = (res.body && res.body.message) || {};
 	} catch (err) {
-		console.warn(`presence: could not work out viewers for ${doctype} ${docname}`, err.message);
+		console.warn(
+			`presence: could not work out viewers for ${doctype} ${docname}`,
+			err.message
+		);
 	}
 
 	for (const [sid, user] of user_by_sid) {

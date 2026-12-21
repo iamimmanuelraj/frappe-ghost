@@ -75,7 +75,11 @@ function presence_session(socket, next) {
 	req.set("X-Presence-Realtime-Secret", secret || "")
 		.type("form")
 		.then((res) => {
-			socket.presence = !(res.body && res.body.message && res.body.message.installed === false);
+			socket.presence = !(
+				res.body &&
+				res.body.message &&
+				res.body.message.installed === false
+			);
 		})
 		.catch((err) => {
 			if (err.status === 404) socket.presence = false;
