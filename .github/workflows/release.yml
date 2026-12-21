@@ -1,0 +1,95 @@
+name: Release
+
+# Run by hand from the Actions tab: tags the current commit of a release branch
+# with the version that branch declares in ghost/__init__.py and publishes a
+# GitHub release. Notes come from .github/release-notes/v<version>.md on the
+# default branch, or are generated from the commits when that file is missing.
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Release branch
+        type: choice
+        options:
+          - version-16
+          - version-15
+        default: version-16
+      latest:
+        description: Mark as the latest release (tick for the newest Frappe line only)
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.branch }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Tag and publish
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out the release notes
+        uses: actions/checkout@v6
+
+      - name: Check out ${{ inputs.branch }}
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.branch }}
+          path: target
+
+      - name: Read the version
+        id: version
+        run: |
+          version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' target/ghost/__init__.py)
+          if [ -z "$version" ]; then
+            echo "::error::No __version__ in ghost/__init__.py on ${{ inputs.branch }}"
+            exit 1
+          fi
+          major=${version%%.*}
+          expected=${{ inputs.branch }}
+          if [ "version-$major" != "$expected" ]; then
+            echo "::error::${{ inputs.branch }} declares $version, which is not a ${expected#version-}.x version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "major=$major" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git -C target rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Stop if v${{ steps.version.outputs.version }} already exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v${{ steps.version.outputs.version }}" > /dev/null 2>&1; then
+            echo "::error::Release v${{ steps.version.outputs.version }} already exists. Bump __version__ on ${{ inputs.branch }} first."
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/v${{ steps.version.outputs.version }}" > /dev/null; then
+            echo "::error::Tag v${{ steps.version.outputs.version }} already exists."
+            exit 1
+          fi
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          MAJOR: ${{ steps.version.outputs.major }}
+          SHA: ${{ steps.version.outputs.sha }}
+          LATEST: ${{ inputs.latest }}
+        run: |
+          notes=".github/release-notes/v$VERSION.md"
+          if [ -f "$notes" ]; then
+            notes_args=(--notes-file "$notes")
+          else
+            notes_args=(--generate-notes)
+          fi
+          gh release create "v$VERSION" \
+            --target "$SHA" \
+            --title "Ghost $VERSION for Frappe v$MAJOR" \
+            --latest="$LATEST" \
+            "${notes_args[@]}"
+          echo "Published [Ghost $VERSION](${{ github.server_url }}/${{ github.repository }}/releases/tag/v$VERSION) from ${{ inputs.branch }} at $SHA." >> "$GITHUB_STEP_SUMMARY"

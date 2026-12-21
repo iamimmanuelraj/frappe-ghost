@@ -113,6 +113,15 @@ node apps/ghost/ghost/tests/realtime_e2e.js --site test_site \
 
 CI runs all of this on every pull request, plus the Frappe Marketplace's own Semgrep rules.
 
+## Releasing
+
+Each Frappe line has its own branch and version: `version-16` ships 16.x and `version-15` ships 15.x, set in `ghost/__init__.py` on that branch.
+
+1. Bump `__version__` on the release branch and add notes in `.github/release-notes/v<version>.md` on `develop`.
+2. In the Actions tab, open **Release**, press **Run workflow**, pick the branch, and tick **latest** only for the newest Frappe line.
+
+The workflow tags the branch's current commit and publishes the GitHub release. It stops if that version was already released.
+
 ## Contributing
 
 This app uses `pre-commit` for formatting and linting:
