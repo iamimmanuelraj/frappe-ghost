@@ -1,10 +1,11 @@
 [project]
 name = "ghost"
 authors = [
-    { name = "Immanuel Raj", email = "contact@immanuelraj.dev"}
+    { name = "Immanuel Raj", email = "iamimmanuelraj@gmail.com"}
 ]
-description = "A frappe app to hide users currently seeing a doctype"
+description = "Control who shows up as viewing a document in Frappe: hide users from the live viewer list and view history, by user, DocType and schedule."
 requires-python = ">=3.10"
+keywords = ["frappe", "privacy", "presence", "realtime"]
 readme = "README.md"
 dynamic = ["version"]
 dependencies = [
@@ -15,9 +16,20 @@ dependencies = [
 requires = ["flit_core >=3.4,<4"]
 build-backend = "flit_core.buildapi"
 
+[project.urls]
+Repository = "https://github.com/iamimmanuelraj/ghost"
+Issues = "https://github.com/iamimmanuelraj/ghost/issues"
+
+[tool.bench.frappe-dependencies]
+frappe = ">=15.0.0,<16.0.0"
+
 # These dependencies are only installed when developer mode is enabled
 [tool.bench.dev-dependencies]
 # package_name = "~=1.1.0"
+
+# These apt dependencies will be installed from Ubuntu repositories when you host your app on Frappe Cloud
+[deploy.dependencies.apt]
+packages = []
 
 [tool.ruff]
 line-length = 110
@@ -47,6 +59,11 @@ ignore = [
     "F405", # can't detect undefined names from * import
     "F722", # syntax error in forward type annotation
     "W191", # indentation contains tabs
+    "UP030", # Use implicit references for positional format fields (translations)
+    "UP031", # Use format specifiers instead of percent format
+    "UP032", # Use f-string instead of `format` call (translations)
+    "UP037", # quoted annotations
+    "UP040", # Use type aliases instead of type annotations
 ]
 typing-modules = ["frappe.types.DF"]
 

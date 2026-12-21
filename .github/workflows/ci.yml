@@ -1,14 +1,13 @@
-
 name: CI
 
 on:
   push:
     branches:
-      - develop
+      - version-15
   pull_request:
 
 concurrency:
-  group: develop-ghost-${{ github.event.number }}
+  group: version-15-ghost-${{ github.event.number }}
   cancel-in-progress: true
 
 jobs:
@@ -28,7 +27,7 @@ jobs:
         ports:
           - 11000:6379
       mariadb:
-        image: mariadb:10.6
+        image: mariadb:10.11
         env:
           MYSQL_ROOT_PASSWORD: root
         ports:
@@ -37,7 +36,7 @@ jobs:
 
     steps:
       - name: Clone
-        uses: actions/checkout@v3
+        uses: actions/checkout@v6
 
       - name: Find tests
         run: |
@@ -45,14 +44,14 @@ jobs:
           grep -rn "def test" > /dev/null
 
       - name: Setup Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v6
         with:
-          python-version: '3.10'
+          python-version: '3.12'
 
       - name: Setup Node
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v6
         with:
-          node-version: 18
+          node-version: 24
           check-latest: true
 
       - name: Cache pip
@@ -77,14 +76,17 @@ jobs:
             ${{ runner.os }}-yarn-
 
       - name: Install MariaDB Client
-        run: sudo apt-get install mariadb-client-10.6
+        run: |
+          sudo apt update
+          sudo apt-get install mariadb-client
+          # The runner's MariaDB 11 client asks for TLS by default; the MariaDB 10.11
+          # service, the version Frappe v15 targets, doesn't offer it.
+          printf '[client]\nskip-ssl\n' > ~/.my.cnf
 
       - name: Setup
         run: |
           pip install frappe-bench
-          bench init --skip-redis-config-generation --skip-assets --python "$(which python)" ~/frappe-bench
-          mariadb --host 127.0.0.1 --port 3306 -u root -proot -e "SET GLOBAL character_set_server = 'utf8mb4'"
-          mariadb --host 127.0.0.1 --port 3306 -u root -proot -e "SET GLOBAL collation_server = 'utf8mb4_unicode_ci'"
+          bench init --frappe-branch version-15 --skip-redis-config-generation --skip-assets --python "$(which python)" ~/frappe-bench
 
       - name: Install
         working-directory: /home/runner/frappe-bench
@@ -104,3 +106,18 @@ jobs:
           bench --site test_site run-tests --app ghost
         env:
           TYPE: server
+
+      - name: Realtime end-to-end on Ghost's realtime server
+        working-directory: /home/runner/frappe-bench
+        run: |
+          bench set-config -g default_site test_site
+          nohup bench serve --port 8000 > web.log 2>&1 &
+          nohup node apps/ghost/realtime/server.js > socketio-ghost.log 2>&1 &
+          timeout 120 bash -c 'until curl -sf -o /dev/null http://127.0.0.1:8000/api/method/ping; do sleep 2; done'
+          timeout 60 bash -c 'until nc -z 127.0.0.1 9000; do sleep 1; done'
+          node apps/ghost/ghost/tests/realtime_e2e.js --site test_site --client apps/frappe/node_modules/socket.io-client
+
+      - name: Realtime server logs
+        if: failure()
+        working-directory: /home/runner/frappe-bench
+        run: tail -n 100 web.log socketio-ghost.log || true
