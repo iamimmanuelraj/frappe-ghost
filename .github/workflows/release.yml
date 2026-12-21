@@ -1,7 +1,7 @@
 name: Release
 
 # Run by hand from the Actions tab: tags the current commit of a release branch
-# with the version that branch declares in ghost/__init__.py and publishes a
+# with the version that branch declares in presence/__init__.py and publishes a
 # GitHub release. Notes come from .github/release-notes/v<version>.md on the
 # default branch, or are generated from the commits when that file is missing.
 
@@ -45,9 +45,9 @@ jobs:
       - name: Read the version
         id: version
         run: |
-          version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' target/ghost/__init__.py)
+          version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' target/presence/__init__.py)
           if [ -z "$version" ]; then
-            echo "::error::No __version__ in ghost/__init__.py on ${{ inputs.branch }}"
+            echo "::error::No __version__ in presence/__init__.py on ${{ inputs.branch }}"
             exit 1
           fi
           major=${version%%.*}
@@ -89,7 +89,7 @@ jobs:
           fi
           gh release create "v$VERSION" \
             --target "$SHA" \
-            --title "Ghost $VERSION for Frappe v$MAJOR" \
+            --title "Presence $VERSION for Frappe v$MAJOR" \
             --latest="$LATEST" \
             "${notes_args[@]}"
-          echo "Published [Ghost $VERSION](${{ github.server_url }}/${{ github.repository }}/releases/tag/v$VERSION) from ${{ inputs.branch }} at $SHA." >> "$GITHUB_STEP_SUMMARY"
+          echo "Published [Presence $VERSION](${{ github.server_url }}/${{ github.repository }}/releases/tag/v$VERSION) from ${{ inputs.branch }} at $SHA." >> "$GITHUB_STEP_SUMMARY"

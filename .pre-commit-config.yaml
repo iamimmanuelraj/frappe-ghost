@@ -8,7 +8,7 @@ repos:
     rev: v6.0.0
     hooks:
       - id: trailing-whitespace
-        files: "ghost.*"
+        files: "presence.*"
         exclude: ".*json$|.*txt$|.*csv|.*md|.*svg"
       - id: check-merge-conflict
       - id: check-ast
@@ -38,11 +38,11 @@ repos:
         # Ignore any files that might contain jinja / bundles
         exclude: |
             (?x)^(
-                ghost/public/dist/.*|
+                presence/public/dist/.*|
                 .*node_modules.*|
                 .*boilerplate.*|
-                ghost/templates/includes/.*|
-                ghost/public/js/lib/.*
+                presence/templates/includes/.*|
+                presence/public/js/lib/.*
             )$
 
 
@@ -55,12 +55,12 @@ repos:
         # Ignore any files that might contain jinja / bundles
         exclude: |
             (?x)^(
-                ghost/public/dist/.*|
+                presence/public/dist/.*|
                 cypress/.*|
                 .*node_modules.*|
                 .*boilerplate.*|
-                ghost/templates/includes/.*|
-                ghost/public/js/lib/.*
+                presence/templates/includes/.*|
+                presence/public/js/lib/.*
             )$
 
 ci:
