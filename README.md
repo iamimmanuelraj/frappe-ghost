@@ -1,41 +1,129 @@
-### Ghost
+<div align="center">
+	<img src="ghost/public/images/ghost-logo.svg" height="80" alt="Ghost logo">
+	<h1>Ghost</h1>
+	<p>Control who shows up as viewing a document in Frappe.</p>
+	<p>
+		<a href="https://github.com/iamimmanuelraj/ghost/actions/workflows/ci.yml"><img src="https://github.com/iamimmanuelraj/ghost/actions/workflows/ci.yml/badge.svg?branch=version-16" alt="CI"></a>
+		<img src="https://img.shields.io/badge/Frappe-v16-0089FF" alt="Frappe v16">
+		<img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="License: AGPL-3.0">
+	</p>
+</div>
 
-A frappe app to hide users currently seeing a doctype
+Frappe shows the people who are looking at a form as avatars at the top of it, and keeps a View Log of who opened which document. Ghost lets a System Manager hide chosen users from both, on chosen DocTypes, at chosen times.
 
-### Installation
+The hiding happens on the server, so it holds however a document is reached: Desk, the [Frappe JS SDK](https://github.com/frappe/frappe-js-sdk), the [Frappe React SDK](https://github.com/The-Commit-Company/frappe-react-sdk), the REST and RPC API, or a raw Socket.IO connection.
 
-You can install this app using the [bench](https://github.com/frappe/bench) CLI:
+## Features
+
+Every feature has its own switch, and every rule can be combined with every other.
+
+| Feature | What it hides |
+|---|---|
+| **Live Viewers** | Hidden users are left out of the "who's viewing" avatars on every other viewer's screen. The name never reaches their browser. |
+| **View History** | Views by hidden users are not kept in View Log, so they never appear in a form's view history, the View Log list, reports or the API. |
+
+Each feature applies to the users, DocTypes and times you choose:
+
+| Setting | Options |
+|---|---|
+| **Who to Hide** | Everyone, Selected Users, or Everyone Except Selected Users |
+| **Where to Hide** | All DocTypes, Selected DocTypes, or All DocTypes Except Selected |
+| **When to Hide** | Always, a Daily Time Window on chosen weekdays, or a Date and Time Range |
+| **Per-user windows** | With Selected Users, tick Own Time Window on a row to give that user their own From and To time, for example "hide Bob from 13:00 to 14:00 on weekdays" |
+| **Exceptions** | Roles That Can See Hidden Users still see everyone in the live viewer list |
+
+A user is hidden when Ghost is enabled, the feature is on, and the user, the DocType and the moment are all in scope. Everyone always sees themselves.
+
+Daily windows use the system time zone from System Settings. A window whose end is before its start runs past midnight and belongs to the day it starts on: 22:00 to 06:00 on Monday covers Monday night and Tuesday morning.
+
+## Installation
+
+Ghost needs Frappe v16. It works with both of Frappe's realtime servers (Node, the default, and Python), and is tested on MariaDB and SQLite sites.
 
 ```bash
-cd $PATH_TO_YOUR_BENCH
-bench get-app $URL_OF_THIS_REPO --branch develop
-bench install-app ghost
+cd ~/frappe-bench
+bench get-app https://github.com/iamimmanuelraj/ghost --branch version-16
+bench --site your-site install-app ghost
+bench restart
 ```
 
-### Contributing
+Restart the realtime server after installing or updating Ghost, so it loads Ghost's handlers: `bench restart` in production, or restart `bench socketio` in development.
 
-This app uses `pre-commit` for code formatting and linting. Please [install pre-commit](https://pre-commit.com/#installation) and enable it for this repository:
+Then open **Ghost Settings** from the apps screen or the awesomebar.
+
+## Setting it up
+
+1. Tick **Enable Ghost**.
+2. Under **What to Hide**, switch on **Live Viewers**, **View History** or both.
+3. Under **Who to Hide**, pick Everyone, Selected Users or Everyone Except Selected Users, and add users if needed.
+4. Under **Where to Hide**, keep All DocTypes or narrow it to some.
+5. Under **When to Hide**, keep Always or set a daily window or a date range.
+6. Under **Exceptions**, add any roles that should still see everyone, such as an auditor role.
+
+Changes apply straight away. A viewer list already on screen updates the next time someone opens or closes that document.
+
+### Examples
+
+| Goal | Settings |
+|---|---|
+| Managers can review salary slips without anyone seeing them | Live Viewers and View History on, Selected Users: the managers, Selected DocTypes: Salary Slip |
+| Nobody sees anyone else on any form | Live Viewers on, Everyone, All DocTypes |
+| Support staff are the only ones ever shown | Live Viewers on, Everyone Except Selected Users: the support staff |
+| Hide everyone outside office hours | Live Viewers on, Everyone, Daily Time Window 18:00 to 09:00, Monday to Friday |
+| Hide an auditor during the audit week only | Selected Users: the auditor, Date and Time Range for that week |
+
+## How it works
+
+All rules live in one place, `ghost/visibility.py`, and every route asks it.
+
+- **Live Viewers.** Frappe sends the viewer list from its realtime server when someone opens or closes a form. Ghost takes over Frappe's `doc_open` and `doc_close` realtime events through Frappe's own per-app realtime extension point: `realtime/handlers.js` for the Node server and `ghost/realtime/handlers.py` for the Python server. Each viewer is sent their own list. On a bench that serves several sites, sites without Ghost keep Frappe's exact behaviour. If Ghost can't read its rules, each viewer is sent only themselves.
+- **View History.** A `View Log` `after_insert` hook removes the entry when its viewer is hidden, judged at the moment of the view. This covers Frappe's deferred inserts too. No Deleted Document copy is kept, and the realtime list update that would name the viewer is not sent.
+- **For your own apps.** `ghost.api.get_my_status` tells a signed-in user whether they are hidden right now, for each feature, so an SDK app can show a "you're hidden" badge.
+
+Apart from that realtime takeover, Ghost uses only Frappe's documented extension points: DocTypes, `doc_events` and `add_to_apps_screen`. It overrides none of Desk's JavaScript and patches nothing in Frappe's code.
+
+## What Ghost doesn't hide
+
+- Edits. Who changed a document stays in its version history and timeline, as an audit trail should.
+- The `_seen` marker on DocTypes with **Track Seen** turned on. Frappe has no hook for it. If that matters, turn off Track Seen for the DocType in Customize Form.
+- What a System Manager can read in the database, logs or backups.
+
+## Upgrading from Ghost 0.x
+
+Run `bench migrate`. A patch carries the old global switch, DocType list and users list over to the new settings and removes the old child DocTypes. Ghost 0.x could hide "everyone on these DocTypes plus these users everywhere" at once; 1.0 rules intersect, so in that case only the DocType rule is carried over and `bench migrate` prints a note.
+
+## Tests
+
+Ghost is meant to be relied on, so it is tested hard:
+
+- **Every combination of settings**: 2 × 2 × 2 × 3 × 3 × 3 × 2 settings for 2 features, 2 users, 2 DocTypes and 5 moments, 11,520 checks against a hand-written truth table.
+- **Time windows**: boundaries, overnight windows, weekdays, whole-day windows, open-ended ranges and per-user windows.
+- **Every route for View History**: Desk's form load, the deferred insert, `/api/resource`, `frappe.client.get_list`, `frappe.client.get_count` and the realtime list update.
+- **Live viewers end to end**: `ghost/tests/realtime_e2e.js` opens one document with three real Socket.IO clients through 17 scenarios on both the Node and the Python realtime servers, and checks that Frappe's other realtime events still arrive. It fails if any client is ever sent a hidden user's name.
+- **Settings validation and permissions**, and the realtime endpoint's guards.
+
+```bash
+bench --site test_site set-config allow_tests true
+bench --site test_site run-tests --app ghost
+
+# with the bench running (bench start), on a test site:
+node apps/ghost/ghost/tests/realtime_e2e.js --site test_site \
+	--client apps/frappe/node_modules/socket.io-client
+```
+
+CI runs all of this on every pull request, plus the Frappe Marketplace's own Semgrep rules.
+
+## Contributing
+
+This app uses `pre-commit` for formatting and linting:
 
 ```bash
 cd apps/ghost
 pre-commit install
 ```
 
-Pre-commit is configured to use the following tools for checking and formatting your code:
+It runs ruff, eslint and prettier.
 
-- ruff
-- eslint
-- prettier
-- pyupgrade
+## License
 
-### CI
-
-This app can use GitHub Actions for CI. The following workflows are configured:
-
-- CI: Installs this app and runs unit tests on every push to `develop` branch.
-- Linters: Runs [Frappe Semgrep Rules](https://github.com/frappe/semgrep-rules) and [pip-audit](https://pypi.org/project/pip-audit/) on every pull request.
-
-
-### License
-
-agpl-3.0
+AGPL-3.0. See [license.txt](license.txt).

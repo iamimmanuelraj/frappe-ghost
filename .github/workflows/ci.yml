@@ -1,14 +1,14 @@
-
 name: CI
 
 on:
   push:
     branches:
       - develop
+      - version-16
   pull_request:
 
 concurrency:
-  group: develop-ghost-${{ github.event.number }}
+  group: version-16-ghost-${{ github.event.number }}
   cancel-in-progress: true
 
 jobs:
@@ -28,7 +28,7 @@ jobs:
         ports:
           - 11000:6379
       mariadb:
-        image: mariadb:10.6
+        image: mariadb:11.8
         env:
           MYSQL_ROOT_PASSWORD: root
         ports:
@@ -37,7 +37,7 @@ jobs:
 
     steps:
       - name: Clone
-        uses: actions/checkout@v3
+        uses: actions/checkout@v6
 
       - name: Find tests
         run: |
@@ -45,14 +45,14 @@ jobs:
           grep -rn "def test" > /dev/null
 
       - name: Setup Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v6
         with:
-          python-version: '3.10'
+          python-version: '3.14'
 
       - name: Setup Node
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v6
         with:
-          node-version: 18
+          node-version: 24
           check-latest: true
 
       - name: Cache pip
@@ -77,14 +77,14 @@ jobs:
             ${{ runner.os }}-yarn-
 
       - name: Install MariaDB Client
-        run: sudo apt-get install mariadb-client-10.6
+        run: |
+          sudo apt update
+          sudo apt-get install mariadb-client
 
       - name: Setup
         run: |
           pip install frappe-bench
-          bench init --skip-redis-config-generation --skip-assets --python "$(which python)" ~/frappe-bench
-          mariadb --host 127.0.0.1 --port 3306 -u root -proot -e "SET GLOBAL character_set_server = 'utf8mb4'"
-          mariadb --host 127.0.0.1 --port 3306 -u root -proot -e "SET GLOBAL collation_server = 'utf8mb4_unicode_ci'"
+          bench init --frappe-branch version-16 --skip-redis-config-generation --skip-assets --python "$(which python)" ~/frappe-bench
 
       - name: Install
         working-directory: /home/runner/frappe-bench
@@ -104,3 +104,26 @@ jobs:
           bench --site test_site run-tests --app ghost
         env:
           TYPE: server
+
+      - name: Realtime end-to-end on the Node and Python servers
+        working-directory: /home/runner/frappe-bench
+        run: |
+          bench set-config -g default_site test_site
+          bench set-config -g socketio_backend node
+          nohup bench serve --port 8000 > web.log 2>&1 &
+          nohup bench socketio > socketio-node.log 2>&1 &
+          timeout 120 bash -c 'until curl -sf -o /dev/null http://127.0.0.1:8000/api/method/ping; do sleep 2; done'
+          timeout 60 bash -c 'until nc -z 127.0.0.1 9000; do sleep 1; done'
+          node apps/ghost/ghost/tests/realtime_e2e.js --site test_site --client apps/frappe/node_modules/socket.io-client
+
+          pkill -f socketio.js || true
+          bench set-config -g socketio_backend python
+          nohup bench socketio > socketio-python.log 2>&1 &
+          sleep 3
+          timeout 60 bash -c 'until nc -z 127.0.0.1 9000; do sleep 1; done'
+          node apps/ghost/ghost/tests/realtime_e2e.js --site test_site --client apps/frappe/node_modules/socket.io-client
+
+      - name: Realtime server logs
+        if: failure()
+        working-directory: /home/runner/frappe-bench
+        run: tail -n 100 web.log socketio-node.log socketio-python.log || true
