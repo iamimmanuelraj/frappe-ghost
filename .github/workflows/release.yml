@@ -1,9 +1,12 @@
 name: Release
 
-# Run by hand from the Actions tab: tags the current commit of a release branch
-# with the version that branch declares in presence/__init__.py and publishes a
-# GitHub release. Notes come from .github/release-notes/v<version>.md on the
-# default branch, or are generated from the commits when that file is missing.
+# Run by hand from the Actions tab. Sets the app's version in
+# presence/__init__.py on the release branch (and on the default branch when it
+# carries the same line), tags that commit and publishes a GitHub release, so
+# `bench version`, the tag and the release always show the same version.
+# Notes come from .github/release-notes/v<version>.md on the default branch, or
+# are generated from the commits when that file is missing.
+# The steps live in .github/scripts/release.sh.
 
 on:
   workflow_dispatch:
@@ -15,25 +18,41 @@ on:
           - version-16
           - version-15
         default: version-16
+      bump:
+        description: "Version: keep the one set now (first release), or bump patch (16.0.0 to 16.0.1) or minor (16.0.0 to 16.1.0)"
+        type: choice
+        options:
+          - patch
+          - minor
+          - keep
+        default: patch
+      version:
+        description: Exact version instead of a bump, such as 16.2.0 (optional)
+        type: string
+        required: false
       latest:
         description: Mark as the latest release (tick for the newest Frappe line only)
         type: boolean
         default: true
+      dry_run:
+        description: Dry run (show what would happen, change nothing)
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
 concurrency:
-  group: release-${{ inputs.branch }}
+  group: release
   cancel-in-progress: false
 
 jobs:
   release:
-    name: Tag and publish
+    name: Set version, tag and publish
     runs-on: ubuntu-latest
 
     steps:
-      - name: Check out the release notes
+      - name: Check out the default branch
         uses: actions/checkout@v6
 
       - name: Check out ${{ inputs.branch }}
@@ -42,54 +61,14 @@ jobs:
           ref: ${{ inputs.branch }}
           path: target
 
-      - name: Read the version
-        id: version
-        run: |
-          version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' target/presence/__init__.py)
-          if [ -z "$version" ]; then
-            echo "::error::No __version__ in presence/__init__.py on ${{ inputs.branch }}"
-            exit 1
-          fi
-          major=${version%%.*}
-          expected=${{ inputs.branch }}
-          if [ "version-$major" != "$expected" ]; then
-            echo "::error::${{ inputs.branch }} declares $version, which is not a ${expected#version-}.x version"
-            exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "major=$major" >> "$GITHUB_OUTPUT"
-          echo "sha=$(git -C target rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-
-      - name: Stop if v${{ steps.version.outputs.version }} already exists
+      - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          if gh release view "v${{ steps.version.outputs.version }}" > /dev/null 2>&1; then
-            echo "::error::Release v${{ steps.version.outputs.version }} already exists. Bump __version__ on ${{ inputs.branch }} first."
-            exit 1
-          fi
-          if git ls-remote --exit-code --tags origin "refs/tags/v${{ steps.version.outputs.version }}" > /dev/null; then
-            echo "::error::Tag v${{ steps.version.outputs.version }} already exists."
-            exit 1
-          fi
-
-      - name: Publish
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.version }}
-          MAJOR: ${{ steps.version.outputs.major }}
-          SHA: ${{ steps.version.outputs.sha }}
+          BRANCH: ${{ inputs.branch }}
+          BUMP: ${{ inputs.bump }}
+          VERSION: ${{ inputs.version }}
           LATEST: ${{ inputs.latest }}
-        run: |
-          notes=".github/release-notes/v$VERSION.md"
-          if [ -f "$notes" ]; then
-            notes_args=(--notes-file "$notes")
-          else
-            notes_args=(--generate-notes)
-          fi
-          gh release create "v$VERSION" \
-            --target "$SHA" \
-            --title "Presence $VERSION for Frappe v$MAJOR" \
-            --latest="$LATEST" \
-            "${notes_args[@]}"
-          echo "Published [Presence $VERSION](${{ github.server_url }}/${{ github.repository }}/releases/tag/v$VERSION) from ${{ inputs.branch }} at $SHA." >> "$GITHUB_STEP_SUMMARY"
+          DRY_RUN: ${{ inputs.dry_run }}
+          GIT_NAME: Immanuel Raj
+          GIT_EMAIL: iamimmanuelraj@gmail.com
+        run: .github/scripts/release.sh

@@ -133,12 +133,12 @@ CI runs all of this on every pull request, plus the Frappe Marketplace's own Sem
 
 ## Releasing
 
-Each Frappe line has its own branch and version: `version-16` ships 16.x and `version-15` ships 15.x, set in `presence/__init__.py` on that branch.
+Each Frappe line has its own branch and version: `version-16` ships 16.x and `version-15` ships 15.x. The version lives in `presence/__init__.py`, and it is what `bench version` and the installed apps list show.
 
-1. Bump `__version__` on the release branch and add notes in `.github/release-notes/v<version>.md` on `develop`.
-2. In the Actions tab, open **Release**, press **Run workflow**, pick the branch, and tick **latest** only for the newest Frappe line.
+1. Optionally add notes in `.github/release-notes/v<version>.md` on `develop`. Without them, the notes are generated from the commits.
+2. In the Actions tab, open **Release**, press **Run workflow**, pick the branch and the version: **patch** (16.0.0 to 16.0.1), **minor** (16.0.0 to 16.1.0), **keep** to release the version already set, or an exact version. Tick **latest** only for the newest Frappe line. Tick **dry run** to see what would happen without changing anything.
 
-The workflow tags the branch's current commit and publishes the GitHub release. It stops if that version was already released.
+The workflow commits the new version to the release branch (and to `develop` when it carries the same line), tags that commit and publishes the GitHub release, so the app, the tag and the release always show the same version. It stops if that version was already released.
 
 ## Contributing
 
