@@ -16,7 +16,6 @@ on:
         type: choice
         options:
           - version-16
-          - version-15
         default: version-16
       bump:
         description: "Version: keep the one set now (first release), or bump patch (16.0.0 to 16.0.1) or minor (16.0.0 to 16.1.0)"
@@ -31,7 +30,7 @@ on:
         type: string
         required: false
       latest:
-        description: Mark as the latest release (tick for the newest Frappe line only)
+        description: Mark as the latest release
         type: boolean
         default: true
       dry_run:
