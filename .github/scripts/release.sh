@@ -64,10 +64,10 @@ fi
 tag="v$new"
 
 if gh release view "$tag" > /dev/null 2>&1; then
-	fail "Release $tag already exists"
+	fail "Release $tag already exists. Pick patch or minor to release a new version."
 fi
 if git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
-	fail "Tag $tag already exists"
+	fail "Tag $tag already exists. Pick patch or minor to release a new version."
 fi
 
 git config --global user.name "$GIT_NAME"

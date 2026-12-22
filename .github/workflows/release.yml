@@ -22,10 +22,10 @@ on:
         description: "Version: keep the one set now (first release), or bump patch (16.0.0 to 16.0.1) or minor (16.0.0 to 16.1.0)"
         type: choice
         options:
+          - keep
           - patch
           - minor
-          - keep
-        default: patch
+        default: keep
       version:
         description: Exact version instead of a bump, such as 16.2.0 (optional)
         type: string
