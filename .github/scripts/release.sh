@@ -7,7 +7,7 @@
 # release notes) and, in ./target, a full checkout of the release branch.
 #
 # Environment:
-#   BRANCH    release branch, version-16 or version-15
+#   BRANCH    release branch, such as version-16
 #   BUMP      keep (release the version already set), patch or minor
 #   VERSION   optional exact version, such as 16.1.0; overrides BUMP
 #   LATEST    true to mark the release as the latest one
