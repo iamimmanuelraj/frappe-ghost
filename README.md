@@ -14,7 +14,7 @@ Frappe shows the people who are looking at a form as avatars at the top of it, a
 The hiding happens on the server, so it holds however a document is reached: Desk, the [Frappe JS SDK](https://github.com/frappe/frappe-js-sdk), the [Frappe React SDK](https://github.com/The-Commit-Company/frappe-react-sdk), the REST and RPC API, or a raw Socket.IO connection.
 
 <p align="center">
-	<a href="https://www.youtube.com/watch?v=kb_WalSj_9E"><img src="https://github.com/iamimmanuelraj/presence/raw/develop/docs/videos/ghost-launch-readme.jpg" width="720" alt="Watch the Presence launch video (23 seconds)"></a>
+	<a href="https://www.youtube.com/watch?v=rzdPWiK3wkg"><img src="https://github.com/iamimmanuelraj/presence/raw/develop/docs/videos/presence-launch-readme.jpg" width="720" alt="Watch the Presence launch video (23 seconds)"></a>
 	<br>
 	<a href="https://github.com/iamimmanuelraj/presence/tree/develop/docs/videos">More videos: a demo, an intro, a feature showcase and a vertical teaser</a>
 </p>
