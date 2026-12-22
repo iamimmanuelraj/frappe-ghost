@@ -159,3 +159,7 @@ It runs ruff, eslint and prettier.
 ## License
 
 AGPL-3.0. See [license.txt](license.txt).
+
+## Privacy and terms
+
+Presence keeps its data in your own site and sends nothing out. See the [privacy policy](PRIVACY.md) and the [terms of service](TERMS.md).
