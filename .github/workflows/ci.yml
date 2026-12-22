@@ -8,7 +8,7 @@ on:
   pull_request:
 
 concurrency:
-  group: version-16-presence-${{ github.event.number }}
+  group: ${{ github.workflow }}-${{ github.event.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
