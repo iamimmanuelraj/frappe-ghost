@@ -19,7 +19,7 @@ jobs:
   publish:
     uses: frappe/marketplace/.github/workflows/publish-release.yml@main
     with:
-      app: ghost
+      app: presence
       branch: ${{ inputs.branch }}
       channel: ${{ inputs.channel }}
     secrets:
